@@ -1,0 +1,3548 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kritický rentgen — Posilovna kritického myšlení</title>
+
+  <!-- Google Font: Inter pro maximální čitelnost a klidný vzhled -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS přes CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            navy: {
+              DEFAULT: '#1E3A5F',
+              dark: '#152A45',
+              light: '#2A4E7E',
+              soft: '#EEF3F8',
+            },
+            amberAccent: {
+              DEFAULT: '#D97706',
+              dark: '#B45309',
+              soft: '#FEF3C7',
+            },
+            canvasBg: '#F8FAFC',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Jemná animace pulzování mikrofonu během diktování */
+    @keyframes micPulse {
+      0%, 100% {
+        box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.45);
+      }
+      50% {
+        box-shadow: 0 0 0 8px rgba(220, 38, 38, 0);
+      }
+    }
+    .mic-recording {
+      animation: micPulse 1.4s infinite;
+    }
+
+    /* Plynulé přechody karet a panelů */
+    .fade-in {
+      animation: fadeIn 0.22s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="bg-canvasBg text-slate-800 font-sans antialiased min-h-screen flex flex-col selection:bg-navy/15 selection:text-navy">
+
+  <!-- ==================== HLAVIČKA A NAVIGACE ==================== -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200/90 shadow-sm">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between py-3 gap-3">
+        <!-- Logo a název -->
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-navy text-white flex items-center justify-center shadow-sm shrink-0">
+            <!-- Inline SVG: Ikona rentgenu / analytické čočky -->
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path stroke-linecap="round" d="M20 20l-3.5-3.5"></path>
+              <path stroke-linecap="round" d="M8.5 11h5M11 8.5v5"></path>
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-lg font-bold text-navy leading-tight tracking-tight">Kritický rentgen</h1>
+            <p class="text-xs text-slate-500">Vědecká posilovna kritického myšlení (CZ / EN)</p>
+          </div>
+        </div>
+
+        <!-- 4 hlavní navigační záložky -->
+        <nav class="grid grid-cols-2 sm:flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl" aria-label="Hlavní navigace">
+          <button id="tab-lab" onclick="switchTab('lab')" class="nav-tab px-3 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all text-center">
+            Laboratoř článků
+          </button>
+          <button id="tab-gym" onclick="switchTab('gym')" class="nav-tab px-3 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all text-center">
+            Rychlá posilovna
+          </button>
+          <button id="tab-progress" onclick="switchTab('progress')" class="nav-tab px-3 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all text-center">
+            Metodika a pokrok
+          </button>
+          <button id="tab-profile" onclick="switchTab('profile')" class="nav-tab px-3 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all text-center inline-flex items-center justify-center gap-1.5">
+            <span>Profil</span>
+            <span id="nav-api-dot" class="w-2 h-2 rounded-full bg-amberAccent shrink-0" title="Stav API klíče"></span>
+          </button>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== HLAVNÍ OBSAH ==================== -->
+  <main class="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+    <!-- Diskrétní upozornění při chybějícím API klíči -->
+    <div id="global-api-banner" class="hidden mb-5"></div>
+
+    <!-- ========================================================= -->
+    <!-- ZÁLOŽKA 1: LABORATOŘ ČLÁNKŮ                               -->
+    <!-- ========================================================= -->
+    <section id="view-lab" class="fade-in">
+      <!-- Dynamicky vykreslovaný obsah laboratoře (Vstup nebo aktivní Stepper) -->
+      <div id="lab-container"></div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- ZÁLOŽKA 2: RYCHLÁ POSILOVNA                               -->
+    <!-- ========================================================= -->
+    <section id="view-gym" class="hidden fade-in">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 mb-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-xl font-bold text-navy">Rychlá posilovna mozku</h2>
+            <p class="text-sm text-slate-500 mt-0.5">5minutový cílený trénink bez nutnosti vkládat vlastní článek.</p>
+          </div>
+
+          <!-- Přepínač jazyka cvičení (CZ / EN) -->
+          <div class="flex items-center gap-2 self-start sm:self-center">
+            <span class="text-xs font-medium text-slate-500">Jazyk tréninku:</span>
+            <div class="inline-flex bg-slate-100 p-1 rounded-xl">
+              <button onclick="setGymLanguage('CZ')" id="gym-lang-cz" class="px-3 py-1.5 text-xs font-semibold rounded-lg transition-all">CZ</button>
+              <button onclick="setGymLanguage('EN')" id="gym-lang-en" class="px-3 py-1.5 text-xs font-semibold rounded-lg transition-all">EN</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Přepínač mikro-režimů -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-5">
+          <button onclick="setGymMode('fallacy')" id="gym-mode-fallacy" class="p-4 rounded-xl border text-left transition-all">
+            <div class="flex items-center justify-between">
+              <span class="font-semibold text-sm">Detektor logických klamů</span>
+              <span class="text-xs px-2 py-0.5 rounded-full bg-amberAccent-soft text-amberAccent-dark font-medium">Adaptivní</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-1">Určete chybu v uvažování u reálného výroku a kalibrujte svou jistotu.</p>
+          </button>
+
+          <button onclick="setGymMode('steelman')" id="gym-mode-steelman" class="p-4 rounded-xl border text-left transition-all">
+            <div class="flex items-center justify-between">
+              <span class="font-semibold text-sm">Steelmanning (Protinázor)</span>
+              <span class="text-xs px-2 py-0.5 rounded-full bg-navy-soft text-navy font-medium">Argumentace</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-1">Napište nebo nadiktujte nejsilnější a nejférovější argument opačné strany.</p>
+          </button>
+        </div>
+      </div>
+
+      <!-- Kontejner pro aktivní cvičení v posilovně -->
+      <div id="gym-workspace"></div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- ZÁLOŽKA 3: METODIKA A POKROK                              -->
+    <!-- ========================================================= -->
+    <section id="view-progress" class="hidden fade-in space-y-6">
+      <!-- Dynamicky vykreslené statistiky, historie, záloha a interaktivní tahák -->
+      <div id="progress-container"></div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- ZÁLOŽKA 4: PROFIL A NASTAVENÍ API KLÍČE                   -->
+    <!-- ========================================================= -->
+    <section id="view-profile" class="hidden fade-in space-y-6">
+      <!-- Dynamicky vykreslený profil, správa Gemini API klíče a výchozí předvolby -->
+      <div id="profile-container"></div>
+    </section>
+
+  </main>
+
+  <!-- ==================== PATIČKA ==================== -->
+  <footer class="border-t border-slate-200 bg-white py-4 mt-8">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400">
+      <span>Kritický rentgen • Efekt generování &amp; Metakognitivní kalibrace</span>
+      <span>Data zůstávají uložena lokálně ve vašem prohlížeči</span>
+    </div>
+  </footer>
+
+  <!-- ==================== TOAST NOTIFIKACE ==================== -->
+  <div id="toast-container" class="fixed bottom-4 right-4 left-4 sm:left-auto z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ==================== POTVRZOVACÍ MODÁL (bez alert/confirm) ==================== -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/45 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-md w-full p-6 fade-in">
+      <h3 id="modal-title" class="text-lg font-bold text-navy">Potvrzení akce</h3>
+      <p id="modal-message" class="text-sm text-slate-600 mt-2 leading-relaxed"></p>
+      <div class="flex items-center justify-end gap-3 mt-6">
+        <button id="modal-cancel" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 transition-colors">
+          Zrušit
+        </button>
+        <button id="modal-confirm" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-red-600 hover:bg-red-700 transition-colors">
+          Potvrdit
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SKRYTÝ INPUT PRO IMPORT JSON ==================== -->
+  <input type="file" id="import-json-input" accept="application/json,.json" class="hidden">
+
+  <!-- ==================== APLIKAČNÍ LOGIKA ==================== -->
+  <script>
+    /**
+     * ============================================================================
+     * KONFIGURACE, KONSTANTY A STATICKÁ DATA (DEMO ČLÁNKY + TAHÁK KLAMŮ)
+     * ============================================================================
+     */
+
+    const STORAGE_KEY = 'kriticky_rentgen_data_v1';
+    const API_KEY_STORAGE_KEY = 'kriticky_rentgen_api_key_v1';
+    const DEFAULT_GEMINI_MODEL = 'gemini-3-flash-preview';
+    const API_KEY = ""; // Volitelný výchozí klíč z prostředí; primárně se používá klíč ze záložky Profil
+
+    const AVAILABLE_MODELS = [
+      { id: 'gemini-3-flash-preview', label: 'Gemini 3 Flash Preview (výchozí, rychlý)' },
+      { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash (stabilní, úsporný)' },
+      { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro (nejhlubší analýza)' }
+    ];
+
+    /**
+     * Přísný systémový prompt proti pochlebování (Anti-sycophancy)
+     * Zajišťuje věcnou, přesnou a stručnou vědeckou zpětnou vazbu.
+     */
+    const ANTI_SYCOPHANCY_SYSTEM = `Jsi přísný, věcný, ale férový vědecký mentor pro kritické myšlení a metodologii analýzy informací.
+PŘÍSNÁ PRAVIDLA:
+1. NIKDY uživateli nepochlebuj. Přísně zakázané fráze: "Skvělá práce!", "Výborný postřeh!", "Výborně!", "Dobrá práce!", "Great job!", "Excellent point!", "Well done!" ani jejich obdoby.
+2. Vyhni se prázdné omáčce a úvodním zdvořilostem. Jdi rovnou k věci.
+3. Buď konkrétní, přesný a opírej se o logiku, důkazy a formulace v textu.
+4. Každou odrážku piš extrémně stručně (1–2 věty), maximálně 3–4 odrážky na sekci.
+5. Vždy dodržuj požadovaný JSON formát a požadovaný jazyk výstupu.`;
+
+    /**
+     * 8 základních logických klamů a kognitivních zkreslení.
+     * Slouží zároveň jako tahák i jako kanonický seznam pro sledování slabin a adaptivní trénink.
+     */
+    const FALLACY_LIBRARY = [
+      {
+        id: 'correlation_causation',
+        name: 'Záměna korelace a kauzality',
+        enName: 'Correlation vs. Causation',
+        definition: 'Předpoklad, že pokud se dva jevy vyskytují společně nebo po sobě, jeden nutně způsobuje druhý — přestože za oběma může stát třetí skrytý faktor nebo náhoda.',
+        example: '„Lidé, kteří nosí drahé hodinky, se dožívají vyššího věku. Kupte si luxusní hodinky pro delší život.“ (Skrytým faktorem je vyšší příjem a lepší zdravotní péče.)',
+        defenseQuestion: 'Existuje třetí proměnná, která ovlivňuje oba jevy současně, nebo může být směr příčiny opačný?'
+      },
+      {
+        id: 'cherry_picking',
+        name: 'Cherry-picking (výběr hodících se dat)',
+        enName: 'Cherry-picking',
+        definition: 'Vědomé či nevědomé vybírání jen těch příkladů, studií nebo časových úseků, které potvrzují předem daný závěr, a zamlčování důkazů, které mu odporují.',
+        example: '„Tento rok napadl v dubnu sníh, takže globální oteplování neexistuje.“ (Vytržení jednoho lokálního dne z dlouhodobého celosvětového trendu.)',
+        defenseQuestion: 'Jaká data, příklady nebo časové období autor z analýzy vynechal a jak vypadá celkový průměr?'
+      },
+      {
+        id: 'false_dilemma',
+        name: 'Falešné dilema',
+        enName: 'False Dilemma',
+        definition: 'Předkládání složité situace tak, jako by existovaly jen dvě extrémní možnosti, přestože ve skutečnosti existuje celá škála kompromisů a dalších cest.',
+        example: '„Buď okamžitě zakážeme AI na všech školách, nebo vyroste generace neschopná samostatného myšlení.“',
+        defenseQuestion: 'Jaké třetí, čtvrté nebo postupné řešení autor záměrně nezmínil?'
+      },
+      {
+        id: 'straw_man',
+        name: 'Slaměný panák',
+        enName: 'Straw Man',
+        definition: 'Zkreslení, zjednodušení nebo přehnání argumentu protistrany do snadno napadnutelné karikatury, na kterou pak autor vítězně útočí.',
+        example: 'A: „Měli bychom omezit vjezd starších aut do historického centra.“ B: „Takže chcete lidem úplně zakázat cestovat a zavřít je doma!“',
+        defenseQuestion: 'Souhlasil by oponent s tím, jak autor právě popsal jeho pozici? Jaká je nejsilnější verze protinázoru?'
+      },
+      {
+        id: 'ad_hominem',
+        name: 'Ad hominem (útok na osobu)',
+        enName: 'Ad Hominem',
+        definition: 'Odmítnutí argumentu útokem na povahu, věk, motivy nebo osobní život autora místo věcného vyvrácení samotného tvrzení.',
+        example: '„Jeho ekonomický návrh nestojí za čtení — vždyť nikdy nepodnikal a nosí oblek ze sekáče.“',
+        defenseQuestion: 'Kdyby naprosto stejný argument a data předložil člověk, kterého si vážím, obstál by?'
+      },
+      {
+        id: 'confirmation_bias',
+        name: 'Konfirmační zkreslení',
+        enName: 'Confirmation Bias',
+        definition: 'Tendence vyhledávat, interpretovat a pamatovat si informace způsobem, který potvrzuje naše stávající přesvědčení, a přehlížet rozporné signály.',
+        example: 'Investor přesvědčený o úspěchu firmy čte jen optimistické prognózy a negativní účetní výkazy označí za „dočasný šum“.',
+        defenseQuestion: 'Jaký konkrétní důkaz by mě musel přesvědčit, že se v tomto tématu mýlím?'
+      },
+      {
+        id: 'appeal_to_emotion',
+        name: 'Apel na emoce a strach',
+        enName: 'Appeal to Emotion / Fear',
+        definition: 'Snaha nahradit logický důkaz silným emočním nábojem (strach, hněv, soucit, panika), aby čtenář přijal závěr bez ověření faktů.',
+        example: '„Jestli dnes neinvestujete do zlata, přijdete do roka o všechny úspory a vaše rodina skončí na mizině!“',
+        defenseQuestion: 'Když z tohoto odstavce odstraním dramatická přídavná jména a hrozby, jaké ověřitelné fakty zůstanou?'
+      },
+      {
+        id: 'survivorship_bias',
+        name: 'Zkreslení přeživších',
+        enName: 'Survivorship Bias',
+        definition: 'Soustředění se pouze na ty, kteří prošli nějakým sítem úspěchu, a úplné ignorování neviditelné většiny, která udělala totéž a neuspěla.',
+        example: '„Bill Gates a Mark Zuckerberg odešli z vysoké školy a stali se miliardáři — vysoká škola je tedy ztráta času.“',
+        defenseQuestion: 'Kde je „hřbitov neúspěšných“? Kolik lidí zkusilo přesně totéž, ale v příběhu o nich neslyšíme?'
+      }
+    ];
+
+    /**
+     * 4 předpřipravené Demo články pro nulové tření na startu (3 CZ + 1 EN)
+     */
+    const DEMO_ARTICLES = [
+      {
+        id: 'demo_cz_manipulative',
+        lang: 'CZ',
+        badge: 'CZ • Emoční / manipulativní',
+        shortTitle: 'Skrytá hrozba bezkontaktních plateb',
+        description: 'Apel na strach, dramatizace, chybějící zdroje a falešné dilema.',
+        text: `Tichá past v každé peněžence: Proč vám banky berou poslední zbytky svobody
+
+Ještě před deseti lety byl pánem svých peněz každý obyčejný člověk. Dnes se nad námi nenápadně stahují mračna totální kontroly a drtivá většina lidí tomu ještě nadšeně tleská pokaždé, když pípne telefonem u pokladny. Odborníci za zavřenými dveřmi už dlouho varují, že úplný konec hotovosti je na spadnutí a že bezhotovostní společnost je jen prvním krokem k tomu, aby vám úředníci na jedno kliknutí zmrazili účet, kdykoli se jim znelíbí váš názor.
+
+Každý rozumný člověk přece ví, že když odevzdáte kontrolu nad vlastními penězi velkým korporacím, vzdáváte se i vlastní důstojnosti. Starší generace si ještě pamatuje, jak chutnala skutečná nezávislost, zatímco dnešní naivní obhájci digitálních plateb bezhlavě prodávají budoucnost svých dětí za dvě ušetřené sekundy v supermarketu. Statistiky jasně ukazují, že všude tam, kde zmizela hotovost, prudce roste nejistota běžných rodin a strach z technického výpadku, který vás přes noc nechá bez jediného rohlíku.
+
+Stojíme před jasnou volbou: buď se okamžitě vrátíme k poctivé hotovosti a ochráníme své rodiny před digitálním vězením, nebo se smíříme s tím, že o našem životě bude rozhodovat chladný algoritmus v daleké centrále.`
+      },
+      {
+        id: 'demo_cz_correlation',
+        lang: 'CZ',
+        badge: 'CZ • Korelace vs. kauzalita',
+        shortTitle: 'Čtyři šálky kávy zrychlují kariéru',
+        description: 'Záměna korelace za příčinu, chybějící kontext a nezmíněný střet zájmů.',
+        text: `Pijete málo kávy? Nový průzkum ukazuje, že pravidelní konzumenti vydělávají o 28 % více
+
+Pokud ráno vynecháváte šálek espressa, možná tím přímo brzdíte svůj kariérní růst. Rozsáhlý dotazníkový průzkum realizovaný Evropskou asociací pražíren na vzorku 1 400 pracujících z velkých měst odhalil překvapivě silný vztah mezi počtem vypitých káv denně a výší měsíčního příjmu. Lidé, kteří si dopřávají tři až čtyři šálky výběrové kávy denně, vykazovali v průměru o 28 % vyšší plat než ti, kteří kávu nepijí vůbec.
+
+Podle autorů zprávy je vysvětlení jasné: kofein prokazatelně stimuluje nervovou soustavu, zvyšuje soustředění a zkracuje reakční dobu, což vede přímo k lepšímu pracovnímu výkonu a rychlejšímu povýšení. Průzkum navíc ukázal, že 74 % oslovených manažerů pije kávu každý pracovní den, což potvrzuje její zásadní vliv na schopnost vést týmy a dělat strategická rozhodnutí.
+
+Firmy, které chtějí okamžitě zvýšit produktivitu svých zaměstnanců, by proto měly investovat do prémiových kávovarů v kancelářích. Jak ukazují čísla, cesta k vyššímu příjmu a úspěšnější kariéře může začínat jednoduše u dalšího šálku.`
+      },
+      {
+        id: 'demo_cz_balanced',
+        lang: 'CZ',
+        badge: 'CZ • Věcný analytický text',
+        shortTitle: 'Čtyřdenní pracovní týden v datech',
+        description: 'Vyvážený text se zdroji, metodologickými limity i protiargumenty.',
+        text: `Čtyřdenní pracovní týden v praxi: Co skutečně ukázaly pilotní projekty a kde narážejí na limity
+
+Britský pilotní program z let 2022–2023, kterého se zúčastnilo 61 firem a přibližně 2 900 zaměstnanců pod dohledem výzkumníků z University of Cambridge a Boston College, přinesl povzbudivá data. Celkem 56 zapojených organizací se po šestiměsíčním testu rozhodlo v modelu zkráceného týdne při zachování plné mzdy pokračovat. Firmy hlásily v průměru o 65 % nižší nemocnost a tržby zůstaly po dobu experimentu stabilní (nárůst o 1,4 % oproti stejnému období předchozího roku).
+
+Ekonomové však upozorňují na důležitá omezení těchto výsledků. Do podobných pilotů se hlásí především dobrovolně vybrané firmy ze sektoru služeb, IT nebo marketingu, které již předem měly prostor pro zefektivnění procesů (tzv. výběrové zkreslení). Ve zdravotnictví, nepřetržité výrobě nebo logistice nelze zkrátit provozní dobu bez náboru dalších pracovníků, což by výrazně zvýšilo mzdové náklady.
+
+Další otevřenou otázkou zůstává dlouhodobá udržitelnost. Část zaměstnanců v navazujících rozhovorech popsala zvýšený tlak na intenzitu práce během zbývajících čtyř dnů. Zkrácený pracovní týden tedy pravděpodobně nepředstavuje univerzální řešení pro celou ekonomiku, ale spíše efektivní nástroj pro konkrétní typy profesí s vysokým podílem znalostní práce.`
+      },
+      {
+        id: 'demo_en_cherrypicking',
+        lang: 'EN',
+        badge: 'EN • Cherry-picking & zobecnění',
+        shortTitle: 'Why Remote Work Is Quietly Killing Innovation',
+        description: 'Anglický článek s výběrem hodících se případů a ukvapeným závěrem.',
+        text: `Why Remote Work Is Quietly Killing Innovation Across the Tech Industry
+
+For the past few years, advocates of remote work insisted that distributed teams could match or outperform in-office collaboration. Yet a closer look at recent corporate pivots reveals a much harsher reality: working from home is eroding creativity at its core. When two major Silicon Valley software companies mandated a return to offices last autumn, their internal quarterly survey showed a 19% rise in spontaneous cross-team hallway discussions within just sixty days.
+
+Consider the case of founder David Mercer, whose thirty-person design studio struggled to launch a single flagship product during two years of remote operations. Three months after leasing a central downtown loft and bringing everyone back five days a week, the studio shipped its most acclaimed release to date. Clearly, breakthrough ideas require physical proximity, shared whiteboards, and the irreplaceable energy of a bustling office floor.
+
+Companies that stubbornly cling to full-time remote policies are setting themselves up for slow irrelevance. In an era where AI accelerates routine execution, the only true competitive advantage left is human creativity—and as the evidence overwhelmingly proves, real innovation simply does not happen over video calls.`
+      }
+    ];
+
+    /**
+     * ============================================================================
+     * STAV APLIKACE A SPRÁVA LOCALSTORAGE
+     * ============================================================================
+     */
+
+    const DEFAULT_USER_DATA = {
+      version: 1,
+      profile: {
+        displayName: '',
+        model: DEFAULT_GEMINI_MODEL,
+        defaultLabMode: 'quick',
+        defaultFeedbackLangPref: 'cs',
+        defaultGymLang: 'CZ'
+      },
+      stats: {
+        articlesAnalyzed: 0,
+        totalQuestions: 0,
+        correctAnswers: 0,
+        dangerousErrors: 0,
+        steelmanCompleted: 0,
+        steelmanScoreSum: 0,
+        weaknesses: {} // mapuje název klamu / kategorie na počet chyb
+      },
+      history: [] // pole dokončených rozborů článků
+    };
+
+    let userData = loadUserData();
+
+    // Stav navigace
+    let currentTab = 'lab';
+
+    // Stav záložky Profil
+    const profileState = {
+      keyInput: '',
+      showKey: false,
+      testing: false,
+      testStatus: null, // { ok: boolean, message: string } | null
+      guideOpen: false,
+      bannerDismissed: false
+    };
+
+    // Stav Laboratoře článků
+    const labState = {
+      phase: 'input', // 'input' | 'active' | 'summary'
+      articleText: '',
+      articleTitle: '',
+      detectedLang: 'CZ', // 'CZ' | 'EN'
+      mode: userData.profile?.defaultLabMode || 'quick', // 'quick' (2 kroky) | 'deep' (4 kroky)
+      feedbackLangPref: userData.profile?.defaultFeedbackLangPref || 'cs', // 'cs' (vždy česky) | 'match' (podle jazyka článku)
+      currentStep: 1, // 1..4
+      articlePreviewOpen: false,
+
+      // Krok 1: Vlastní syntéza
+      step1Input: '',
+      step1Loading: false,
+      step1Error: null,
+      step1Result: null,
+
+      // Krok 2: Rentgen vět
+      step2Loading: false,
+      step2Error: null,
+      step2Sentences: null, // [{ sentence, correctCategory, explanation }]
+      step2UserAnswers: {}, // { idx: { category, confidence } }
+      step2Submitted: false,
+      step2Score: 0,
+      step2Dangerous: 0,
+
+      // Krok 3: Co v textu chybí a klamy (Hluboký rozbor)
+      step3Input: '',
+      step3Loading: false,
+      step3Error: null,
+      step3Result: null,
+
+      // Krok 4: Sokratovský sparing (Hluboký rozbor)
+      step4QuestionsLoading: false,
+      step4QuestionsError: null,
+      step4Questions: null, // [q1, q2]
+      step4Answers: ['', ''],
+      step4EvalLoading: false,
+      step4EvalError: null,
+      step4Result: null,
+
+      savedToHistory: false
+    };
+
+    // Stav Rychlé posilovny
+    const gymState = {
+      lang: userData.profile?.defaultGymLang || 'CZ', // 'CZ' | 'EN'
+      mode: 'fallacy', // 'fallacy' | 'steelman'
+
+      // Detektor klamů
+      fallacyLoading: false,
+      fallacyError: null,
+      fallacyExercise: null, // { statement, contextType, options: [], correctIndex, canonicalFallacy, explanation, isAdaptive }
+      fallacySelectedOption: null,
+      fallacyConfidence: null,
+      fallacySubmitted: false,
+
+      // Steelmanning
+      steelmanLoading: false,
+      steelmanError: null,
+      steelmanPrompt: null, // { claim, targetSideInstruction }
+      steelmanInput: '',
+      steelmanEvalLoading: false,
+      steelmanEvalError: null,
+      steelmanResult: null
+    };
+
+    function loadUserData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_USER_DATA);
+        const parsed = JSON.parse(raw);
+        // Sloučení s výchozí strukturou pro zpětnou kompatibilitu
+        return {
+          version: 1,
+          profile: {
+            ...DEFAULT_USER_DATA.profile,
+            ...(parsed.profile || {})
+          },
+          stats: {
+            ...DEFAULT_USER_DATA.stats,
+            ...(parsed.stats || {}),
+            weaknesses: { ...(parsed.stats?.weaknesses || {}) }
+          },
+          history: Array.isArray(parsed.history) ? parsed.history : []
+        };
+      } catch (e) {
+        return structuredClone(DEFAULT_USER_DATA);
+      }
+    }
+
+    /**
+     * ============================================================================
+     * SPRÁVA GEMINI API KLÍČE (ODDĚLENĚ OD EXPORTU ZÁLOHY)
+     * ============================================================================
+     */
+
+    function getStoredApiKey() {
+      try {
+        return (localStorage.getItem(API_KEY_STORAGE_KEY) || '').trim();
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function getEffectiveApiKey() {
+      return getStoredApiKey() || (API_KEY || '').trim();
+    }
+
+    function getEffectiveModel() {
+      return (userData.profile && userData.profile.model) ? userData.profile.model : DEFAULT_GEMINI_MODEL;
+    }
+
+    function setStoredApiKey(rawKey) {
+      const cleaned = (rawKey || '').trim();
+      try {
+        if (cleaned) {
+          localStorage.setItem(API_KEY_STORAGE_KEY, cleaned);
+        } else {
+          localStorage.removeItem(API_KEY_STORAGE_KEY);
+        }
+      } catch (e) {
+        showToast('Nepodařilo se uložit API klíč do prohlížeče.', 'error');
+        return false;
+      }
+      updateApiKeyIndicators();
+      return true;
+    }
+
+    function dismissApiBanner() {
+      profileState.bannerDismissed = true;
+      updateApiKeyIndicators();
+    }
+
+    function updateApiKeyIndicators() {
+      const hasKey = Boolean(getEffectiveApiKey());
+      const dot = document.getElementById('nav-api-dot');
+      if (dot) {
+        dot.className = `w-2 h-2 rounded-full shrink-0 transition-colors ${hasKey ? 'bg-emerald-500' : 'bg-amberAccent'}`;
+        dot.title = hasKey ? 'Gemini API klíč je připraven' : 'Chybí Gemini API klíč — nastavte v záložce Profil';
+      }
+
+      const banner = document.getElementById('global-api-banner');
+      if (!banner) return;
+
+      if (hasKey || currentTab === 'profile' || profileState.bannerDismissed) {
+        banner.classList.add('hidden');
+        banner.innerHTML = '';
+        return;
+      }
+
+      banner.classList.remove('hidden');
+      banner.innerHTML = `
+        <div class="rounded-2xl bg-amberAccent-soft/80 border border-amberAccent/35 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 fade-in">
+          <div class="flex items-start sm:items-center gap-2.5 text-xs sm:text-sm text-amberAccent-dark">
+            <svg class="w-4 h-4 shrink-0 mt-0.5 sm:mt-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"></path>
+            </svg>
+            <span><strong>Pro AI rozbory chybí API klíč.</strong> Vložte svůj bezplatný Gemini API klíč v záložce Profil.</span>
+          </div>
+          <div class="flex items-center gap-2 self-end sm:self-center shrink-0">
+            <button type="button" onclick="switchTab('profile')"
+              class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-navy text-white hover:bg-navy-dark transition-colors">
+              Nastavit API klíč →
+            </button>
+            <button type="button" onclick="dismissApiBanner()" aria-label="Skrýt upozornění"
+              class="p-1.5 rounded-lg text-amberAccent-dark/70 hover:text-amberAccent-dark hover:bg-amberAccent/15 transition-colors">
+              ✕
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function saveUserData() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(userData));
+      } catch (e) {
+        showToast('Nepodařilo se uložit data do prohlížeče (plné úložiště).', 'error');
+      }
+    }
+
+    function recordWeakness(label) {
+      if (!label) return;
+      userData.stats.weaknesses[label] = (userData.stats.weaknesses[label] || 0) + 1;
+      saveUserData();
+    }
+
+    /**
+     * ============================================================================
+     * POMOCNÉ FUNKCE (BEZPEČNÝ HTML ESCAPE, DETEKCE JAZYKA, TOAST, MODÁL)
+     * ============================================================================
+     */
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function countWords(text) {
+      const trimmed = (text || '').trim();
+      if (!trimmed) return 0;
+      return trimmed.split(/\s+/).length;
+    }
+
+    /**
+     * Heuristická detekce jazyka článku (CZ vs EN)
+     */
+    function detectArticleLanguage(text) {
+      const sample = (text || '').toLowerCase();
+      const czechChars = (sample.match(/[ěščřžýáíéúůďťň]/g) || []).length;
+      const enStopwords = (sample.match(/\b(the|and|that|have|for|not|with|this|but|from|they|which|their|would|about|there)\b/g) || []).length;
+      const czStopwords = (sample.match(/\b(který|která|které|jsou|jako|nebo|také|však|bylo|podle|přesto|protože|tento|tato)\b/g) || []).length;
+
+      if (czechChars >= 3 || czStopwords > enStopwords) return 'CZ';
+      if (enStopwords >= 3 && czechChars === 0) return 'EN';
+      return 'CZ';
+    }
+
+    /**
+     * Určí výsledný jazyk, ve kterém má AI generovat zpětnou vazbu
+     */
+    function getEffectiveFeedbackLanguage() {
+      if (labState.feedbackLangPref === 'cs') return 'Czech';
+      return labState.detectedLang === 'EN' ? 'English' : 'Czech';
+    }
+
+    function getArticleTitleFromText(text) {
+      const lines = (text || '').trim().split('\n').map(l => l.trim()).filter(Boolean);
+      if (!lines.length) return 'Bez názvu';
+      const first = lines[0];
+      return first.length > 72 ? first.slice(0, 69) + '…' : first;
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const palette = {
+        info: 'bg-navy text-white border-navy-dark',
+        success: 'bg-emerald-700 text-white border-emerald-800',
+        warning: 'bg-amberAccent text-white border-amberAccent-dark',
+        error: 'bg-red-700 text-white border-red-800'
+      }[type] || 'bg-navy text-white border-navy-dark';
+
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-lg text-sm font-medium flex items-center gap-2.5 fade-in ${palette}`;
+      toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => toast.remove(), 260);
+      }, 3400);
+    }
+
+    let modalConfirmCallback = null;
+    function openConfirmModal(title, message, confirmLabel, onConfirm) {
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-message').textContent = message;
+      document.getElementById('modal-confirm').textContent = confirmLabel || 'Potvrdit';
+      modalConfirmCallback = onConfirm;
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirmModal() {
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      modalConfirmCallback = null;
+    }
+
+    document.getElementById('modal-cancel').addEventListener('click', closeConfirmModal);
+    document.getElementById('modal-confirm').addEventListener('click', () => {
+      const cb = modalConfirmCallback;
+      closeConfirmModal();
+      if (typeof cb === 'function') cb();
+    });
+    document.getElementById('confirm-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'confirm-modal') closeConfirmModal();
+    });
+
+    /**
+     * ============================================================================
+     * HLASOVÉ DIKTOVÁNÍ (WEB SPEECH API)
+     * ============================================================================
+     */
+
+    const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+
+    const dictationState = {
+      activeTargetId: null,
+      recognition: null,
+      langByTarget: {}, // { textareaId: 'cs-CZ' | 'en-US' }
+      interimText: '',
+      stoppingIntentionally: false
+    };
+
+    function getDictationLang(targetId, fallback = 'cs-CZ') {
+      if (!dictationState.langByTarget[targetId]) {
+        dictationState.langByTarget[targetId] = fallback;
+      }
+      return dictationState.langByTarget[targetId];
+    }
+
+    function setDictationLang(targetId, langCode) {
+      dictationState.langByTarget[targetId] = langCode;
+      // Pokud právě nahráváme pro toto pole, restartujeme rozpoznávání s novým jazykem
+      if (dictationState.activeTargetId === targetId) {
+        stopDictation();
+        setTimeout(() => toggleDictation(targetId), 150);
+      } else {
+        updateDictationBarUI(targetId);
+      }
+    }
+
+    function stopDictation() {
+      if (dictationState.recognition) {
+        dictationState.stoppingIntentionally = true;
+        try {
+          dictationState.recognition.stop();
+        } catch (e) {
+          // Bezpečné potlačení chyby při již zastaveném rozpoznávání
+        }
+      }
+      const prevId = dictationState.activeTargetId;
+      dictationState.activeTargetId = null;
+      dictationState.recognition = null;
+      dictationState.interimText = '';
+      if (prevId) updateDictationBarUI(prevId);
+    }
+
+    function toggleDictation(targetId) {
+      if (!SpeechRecognitionAPI) {
+        showToast('Hlasové diktování není v tomto prohlížeči podporováno.', 'warning');
+        return;
+      }
+
+      // Pokud klikneme na právě nahrávající tlačítko, zastavíme nahrávání
+      if (dictationState.activeTargetId === targetId) {
+        stopDictation();
+        return;
+      }
+
+      // Pokud nahrává jiné pole, nejdřív ho korektně ukončíme
+      if (dictationState.activeTargetId) {
+        stopDictation();
+      }
+
+      const textarea = document.getElementById(targetId);
+      if (!textarea) return;
+
+      try {
+        const recognition = new SpeechRecognitionAPI();
+        recognition.lang = getDictationLang(targetId);
+        recognition.continuous = true;
+        recognition.interimResults = true;
+
+        dictationState.activeTargetId = targetId;
+        dictationState.recognition = recognition;
+        dictationState.interimText = '';
+        dictationState.stoppingIntentionally = false;
+        updateDictationBarUI(targetId);
+
+        recognition.onresult = (event) => {
+          let finalTranscript = '';
+          let interimTranscript = '';
+
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            const chunk = event.results[i][0].transcript;
+            if (event.results[i].isFinal) {
+              finalTranscript += chunk;
+            } else {
+              interimTranscript += chunk;
+            }
+          }
+
+          if (finalTranscript.trim()) {
+            const currentEl = document.getElementById(targetId);
+            if (currentEl) {
+              const existing = currentEl.value;
+              const spacer = existing.length > 0 && !/\s$/.test(existing) ? ' ' : '';
+              currentEl.value = existing + spacer + finalTranscript.trim();
+              // Vyvoláme input event, aby se okamžitě aktualizoval stav aplikace a odemkla tlačítka
+              currentEl.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+          }
+
+          dictationState.interimText = interimTranscript;
+          updateDictationBarUI(targetId);
+        };
+
+        recognition.onerror = (event) => {
+          if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+            showToast('Přístup k mikrofonu byl zamítnut. Povolte mikrofon v nastavení prohlížeče.', 'error');
+          } else if (event.error === 'no-speech') {
+            showToast('Nebyl zachycen žádný hlas. Zkuste mluvit blíž k mikrofonu.', 'warning');
+          } else if (event.error !== 'aborted') {
+            showToast('Diktování bylo přerušeno (' + event.error + ').', 'warning');
+          }
+          stopDictation();
+        };
+
+        recognition.onend = () => {
+          if (dictationState.activeTargetId === targetId && !dictationState.stoppingIntentionally) {
+            // Prohlížeč ukončil relaci (např. po delší pauze) -> čistě vypneme indikátor
+            dictationState.activeTargetId = null;
+            dictationState.recognition = null;
+            dictationState.interimText = '';
+            updateDictationBarUI(targetId);
+          }
+        };
+
+        recognition.start();
+      } catch (err) {
+        showToast('Nepodařilo se spustit hlasové diktování.', 'error');
+        stopDictation();
+      }
+    }
+
+    /**
+     * Vykreslí kompaktní lištu pro hlasové diktování pod/nad textovým polem
+     */
+    function renderDictationBar(targetId, defaultLang = 'cs-CZ') {
+      const lang = getDictationLang(targetId, defaultLang);
+      const isActive = dictationState.activeTargetId === targetId;
+
+      if (!SpeechRecognitionAPI) {
+        return `
+          <div class="flex items-center justify-between gap-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl mt-2 text-xs text-slate-500">
+            <span class="flex items-center gap-1.5">
+              <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"></path>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8"></path>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 3l18 18"></path>
+              </svg>
+              Hlasové diktování není v tomto prohlížeči podporováno (zkuste Chrome, Edge nebo Safari).
+            </span>
+          </div>
+        `;
+      }
+
+      return `
+        <div id="dictation-bar-${targetId}" class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-slate-50 border ${isActive ? 'border-red-300 bg-red-50/50' : 'border-slate-200'} rounded-xl mt-2 transition-colors">
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <button type="button" onclick="toggleDictation('${targetId}')"
+              class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                isActive
+                  ? 'bg-red-600 text-white mic-recording hover:bg-red-700'
+                  : 'bg-white text-navy border border-slate-300 hover:bg-navy-soft'
+              }">
+              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"></path>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8"></path>
+              </svg>
+              <span>${isActive ? 'Naslouchám… (Zastavit)' : 'Diktovat hlasem'}</span>
+            </button>
+
+            <span id="dictation-interim-${targetId}" class="text-xs italic text-red-700 max-w-xs truncate ${isActive && dictationState.interimText ? '' : 'hidden'}">
+              ${escapeHtml(dictationState.interimText)}
+            </span>
+          </div>
+
+          <div class="flex items-center gap-1 bg-white border border-slate-200 rounded-lg p-0.5">
+            <button type="button" onclick="setDictationLang('${targetId}', 'cs-CZ')"
+              class="px-2 py-1 rounded-md text-[11px] font-semibold transition-colors ${lang === 'cs-CZ' ? 'bg-navy text-white' : 'text-slate-500 hover:text-navy'}">
+              CS
+            </button>
+            <button type="button" onclick="setDictationLang('${targetId}', 'en-US')"
+              class="px-2 py-1 rounded-md text-[11px] font-semibold transition-colors ${lang === 'en-US' ? 'bg-navy text-white' : 'text-slate-500 hover:text-navy'}">
+              EN
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function updateDictationBarUI(targetId) {
+      const bar = document.getElementById(`dictation-bar-${targetId}`);
+      if (!bar) return;
+      const wrapper = document.createElement('div');
+      wrapper.innerHTML = renderDictationBar(targetId);
+      bar.replaceWith(wrapper.firstElementChild);
+    }
+
+    /**
+     * ============================================================================
+     * KOMUNIKACE S GEMINI API (EXPONENCIÁLNÍ BACKOFF + STRUKTUROVANÝ JSON)
+     * ============================================================================
+     */
+
+    async function callGeminiJSON(userPrompt, responseSchema, extraSystemInstruction = '') {
+      const activeApiKey = getEffectiveApiKey();
+      if (!activeApiKey) {
+        const err = new Error('Chybí Gemini API klíč. Zadejte ho v záložce Profil.');
+        err.noRetry = true;
+        throw err;
+      }
+
+      const activeModel = getEffectiveModel();
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(activeModel)}:generateContent?key=${encodeURIComponent(activeApiKey)}`;
+      const systemText = extraSystemInstruction
+        ? `${ANTI_SYCOPHANCY_SYSTEM}\n\n${extraSystemInstruction}`
+        : ANTI_SYCOPHANCY_SYSTEM;
+
+      const payload = {
+        contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+        systemInstruction: {
+          parts: [{ text: systemText }]
+        },
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: responseSchema,
+          temperature: 0.35
+        }
+      };
+
+      const maxRetries = 5;
+      let lastError = null;
+
+      for (let attempt = 0; attempt < maxRetries; attempt++) {
+        try {
+          const response = await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+
+          if (!response.ok) {
+            // Opakujeme pouze u přechodných chyb (429, 500, 502, 503, 504)
+            if ([429, 500, 502, 503, 504].includes(response.status) && attempt < maxRetries - 1) {
+              const delay = Math.pow(2, attempt) * 1000;
+              await new Promise(res => setTimeout(res, delay));
+              continue;
+            }
+            const errBody = await response.text().catch(() => '');
+            let msg = `Chyba API (${response.status})`;
+            if (response.status === 400 && /API_KEY_INVALID|API key not valid/i.test(errBody)) {
+              msg = 'Neplatný Gemini API klíč. Zkontrolujte ho prosím v záložce Profil.';
+            } else if (response.status === 401 || response.status === 403) {
+              msg = 'Přístup zamítnut (401/403). Zkontrolujte svůj Gemini API klíč a oprávnění v záložce Profil.';
+            } else if (response.status === 404) {
+              msg = `Model "${activeModel}" není dostupný. Zkuste v záložce Profil přepnout na jiný model (např. Gemini 2.5 Flash).`;
+            } else if (errBody) {
+              msg += ': ' + errBody.slice(0, 140);
+            }
+            const apiErr = new Error(msg);
+            apiErr.noRetry = [400, 401, 403, 404].includes(response.status);
+            throw apiErr;
+          }
+
+          const result = await response.json();
+          const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!rawText) {
+            throw new Error('Model vrátil prázdnou odpověď.');
+          }
+
+          // Očištění případných markdown bloků kolem JSONu
+          const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim();
+          return JSON.parse(cleaned);
+
+        } catch (err) {
+          lastError = err;
+          if (err && err.noRetry) {
+            throw err;
+          }
+          if (attempt < maxRetries - 1) {
+            const delay = Math.pow(2, attempt) * 1000;
+            await new Promise(res => setTimeout(res, delay));
+            continue;
+          }
+        }
+      }
+
+      throw lastError || new Error('Nepodařilo se spojit s AI trenérem. Zkuste to prosím znovu.');
+    }
+
+    /**
+     * ============================================================================
+     * NAVIGACE MEZI ZÁLOŽKAMI
+     * ============================================================================
+     */
+
+    function switchTab(tabName) {
+      stopDictation();
+      currentTab = tabName;
+
+      const tabs = ['lab', 'gym', 'progress', 'profile'];
+      tabs.forEach(t => {
+        const view = document.getElementById(`view-${t}`);
+        const btn = document.getElementById(`tab-${t}`);
+        const extraFlex = t === 'profile' ? ' inline-flex items-center justify-center gap-1.5' : '';
+        if (t === tabName) {
+          view.classList.remove('hidden');
+          btn.className = 'nav-tab px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all text-center bg-white text-navy shadow-xs' + extraFlex;
+        } else {
+          view.classList.add('hidden');
+          btn.className = 'nav-tab px-3 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all text-center text-slate-600 hover:text-navy' + extraFlex;
+        }
+      });
+
+      updateApiKeyIndicators();
+
+      if (tabName === 'lab') renderLab();
+      if (tabName === 'gym') renderGym();
+      if (tabName === 'progress') renderProgress();
+      if (tabName === 'profile') {
+        profileState.keyInput = getStoredApiKey();
+        renderProfile();
+      }
+    }
+
+    /**
+     * ============================================================================
+     * ZÁLOŽKA 1: LABORATOŘ ČLÁNKŮ (STEPPER + GEMINI ROZBORY)
+     * ============================================================================
+     */
+
+    function renderLab() {
+      const container = document.getElementById('lab-container');
+      if (labState.phase === 'input') {
+        container.innerHTML = renderLabInputView();
+      } else if (labState.phase === 'active') {
+        container.innerHTML = renderLabStepperView();
+      } else if (labState.phase === 'summary') {
+        container.innerHTML = renderLabSummaryView();
+      }
+    }
+
+    function renderLabInputView() {
+      const words = countWords(labState.articleText);
+      const canStart = words >= 25;
+
+      return `
+        <div class="space-y-6">
+          <!-- Hlavní vstupní karta -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+            <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-4">
+              <div>
+                <h2 class="text-xl font-bold text-navy">Laboratoř článků</h2>
+                <p class="text-sm text-slate-500 mt-0.5">
+                  Vložte český nebo anglický článek. AI vám odpovědi záměrně schová, dokud nezapojíte vlastní hlavu.
+                </p>
+              </div>
+              <span class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-navy-soft text-navy self-start shrink-0">
+                Efekt generování aktivní
+              </span>
+            </div>
+
+            <!-- Textové pole pro článek -->
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label for="lab-article-input" class="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  Text článku (CZ nebo EN)
+                </label>
+                <div class="flex items-center gap-3 text-xs text-slate-500">
+                  <span id="lab-word-count" class="font-medium ${words >= 25 ? 'text-emerald-700' : 'text-slate-500'}">
+                    ${words} slov ${words > 0 && words < 25 ? '(min. 25 slov)' : ''}
+                  </span>
+                  ${labState.articleText ? `
+                    <button type="button" onclick="clearArticleInput()" class="text-slate-400 hover:text-red-600 font-medium transition-colors">
+                      Vymazat
+                    </button>
+                  ` : ''}
+                </div>
+              </div>
+              <textarea id="lab-article-input" rows="7"
+                oninput="handleArticleTextChange(this.value)"
+                placeholder="Vložte zkopírovaný text článku, zpravodajské zprávy nebo komentáře (česky či anglicky)… Nebo si níže vyberte jeden ze 4 demo článků."
+                class="w-full rounded-xl border border-slate-300 bg-slate-50/50 p-3.5 text-sm text-slate-800 leading-relaxed focus:bg-white focus:outline-none focus:ring-2 focus:ring-navy/25 focus:border-navy transition-all resize-y">${escapeHtml(labState.articleText)}</textarea>
+            </div>
+
+            <!-- Nastavení režimu a jazyka zpětné vazby -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-5 pt-5 border-t border-slate-100">
+              <!-- Přepínač délky rozboru -->
+              <div>
+                <span class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Hloubka rozboru</span>
+                <div class="grid grid-cols-2 gap-2">
+                  <button type="button" onclick="setLabMode('quick')"
+                    class="p-3 rounded-xl border text-left transition-all ${
+                      labState.mode === 'quick'
+                        ? 'border-navy bg-navy-soft/70 text-navy ring-1 ring-navy'
+                        : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
+                    }">
+                    <div class="text-sm font-semibold">Rychlý rentgen</div>
+                    <div class="text-xs opacity-75 mt-0.5">3 min • 2 kroky</div>
+                  </button>
+                  <button type="button" onclick="setLabMode('deep')"
+                    class="p-3 rounded-xl border text-left transition-all ${
+                      labState.mode === 'deep'
+                        ? 'border-navy bg-navy-soft/70 text-navy ring-1 ring-navy'
+                        : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
+                    }">
+                    <div class="text-sm font-semibold">Hluboký rozbor</div>
+                    <div class="text-xs opacity-75 mt-0.5">8 min • 4 kroky</div>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Přepínač jazyka zpětné vazby AI -->
+              <div>
+                <span class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Jazyk zpětné vazby AI</span>
+                <div class="grid grid-cols-2 gap-2">
+                  <button type="button" onclick="setFeedbackLangPref('cs')"
+                    class="p-3 rounded-xl border text-left transition-all ${
+                      labState.feedbackLangPref === 'cs'
+                        ? 'border-navy bg-navy-soft/70 text-navy ring-1 ring-navy'
+                        : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
+                    }">
+                    <div class="text-sm font-semibold">Česky</div>
+                    <div class="text-xs opacity-75 mt-0.5">Vždy české hodnocení</div>
+                  </button>
+                  <button type="button" onclick="setFeedbackLangPref('match')"
+                    class="p-3 rounded-xl border text-left transition-all ${
+                      labState.feedbackLangPref === 'match'
+                        ? 'border-navy bg-navy-soft/70 text-navy ring-1 ring-navy'
+                        : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
+                    }">
+                    <div class="text-sm font-semibold">Podle článku</div>
+                    <div class="text-xs opacity-75 mt-0.5">CZ pro český, EN pro anglický</div>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Hlavní akční tlačítko -->
+            <div class="mt-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+              <p class="text-xs text-slate-500">
+                ${labState.articleText.trim()
+                  ? `Rozpoznaný jazyk textu: <strong class="text-navy">${detectArticleLanguage(labState.articleText)}</strong>`
+                  : 'Pro spuštění vložte alespoň 25 slov nebo klikněte na demo článek níže.'}
+              </p>
+              <button type="button" id="start-lab-btn" onclick="startArticleAnalysis()" ${canStart ? '' : 'disabled'}
+                class="px-6 py-3 rounded-xl text-sm font-semibold transition-all flex items-center justify-center gap-2 ${
+                  canStart
+                    ? 'bg-navy text-white hover:bg-navy-dark shadow-sm cursor-pointer'
+                    : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                }">
+                <span>Spustit ${labState.mode === 'quick' ? 'Rychlý rentgen' : 'Hluboký rozbor'}</span>
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"></path>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- 4 klikací Demo články pro okamžitý start -->
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-navy uppercase tracking-wider">Rychlý start: Demo články (1 kliknutí)</h3>
+              <span class="text-xs text-slate-400">3× CZ • 1× EN</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              ${DEMO_ARTICLES.map(demo => `
+                <button type="button" onclick="loadDemoArticle('${demo.id}')"
+                  class="group text-left bg-white hover:bg-navy-soft/40 border border-slate-200 hover:border-navy/40 rounded-2xl p-4 transition-all shadow-xs">
+                  <div class="flex items-center justify-between gap-2 mb-1.5">
+                    <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${
+                      demo.lang === 'EN'
+                        ? 'bg-amberAccent-soft text-amberAccent-dark'
+                        : 'bg-slate-100 text-slate-700'
+                    }">${escapeHtml(demo.badge)}</span>
+                    <span class="text-xs font-medium text-navy opacity-0 group-hover:opacity-100 transition-opacity">Použít →</span>
+                  </div>
+                  <div class="font-semibold text-sm text-slate-800 group-hover:text-navy">${escapeHtml(demo.shortTitle)}</div>
+                  <p class="text-xs text-slate-500 mt-1 leading-relaxed">${escapeHtml(demo.description)}</p>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function handleArticleTextChange(val) {
+      labState.articleText = val;
+      const words = countWords(val);
+      const countEl = document.getElementById('lab-word-count');
+      const btn = document.getElementById('start-lab-btn');
+
+      if (countEl) {
+        countEl.textContent = `${words} slov${words > 0 && words < 25 ? ' (min. 25 slov)' : ''}`;
+        countEl.className = `font-medium ${words >= 25 ? 'text-emerald-700' : 'text-slate-500'}`;
+      }
+      if (btn) {
+        const canStart = words >= 25;
+        btn.disabled = !canStart;
+        btn.className = `px-6 py-3 rounded-xl text-sm font-semibold transition-all flex items-center justify-center gap-2 ${
+          canStart
+            ? 'bg-navy text-white hover:bg-navy-dark shadow-sm cursor-pointer'
+            : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+        }`;
+      }
+    }
+
+    function clearArticleInput() {
+      labState.articleText = '';
+      renderLab();
+    }
+
+    function loadDemoArticle(demoId) {
+      const demo = DEMO_ARTICLES.find(d => d.id === demoId);
+      if (!demo) return;
+      labState.articleText = demo.text;
+      renderLab();
+      showToast(`Načten demo článek: ${demo.shortTitle}`, 'info');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function setLabMode(mode) {
+      labState.mode = mode;
+      renderLab();
+    }
+
+    function setFeedbackLangPref(pref) {
+      labState.feedbackLangPref = pref;
+      renderLab();
+    }
+
+    function startArticleAnalysis() {
+      if (countWords(labState.articleText) < 25) return;
+      stopDictation();
+
+      labState.phase = 'active';
+      labState.detectedLang = detectArticleLanguage(labState.articleText);
+      labState.articleTitle = getArticleTitleFromText(labState.articleText);
+      labState.currentStep = 1;
+      labState.articlePreviewOpen = false;
+
+      // Reset kroků
+      labState.step1Input = '';
+      labState.step1Loading = false;
+      labState.step1Error = null;
+      labState.step1Result = null;
+
+      labState.step2Loading = false;
+      labState.step2Error = null;
+      labState.step2Sentences = null;
+      labState.step2UserAnswers = {};
+      labState.step2Submitted = false;
+      labState.step2Score = 0;
+      labState.step2Dangerous = 0;
+
+      labState.step3Input = '';
+      labState.step3Loading = false;
+      labState.step3Error = null;
+      labState.step3Result = null;
+
+      labState.step4QuestionsLoading = false;
+      labState.step4QuestionsError = null;
+      labState.step4Questions = null;
+      labState.step4Answers = ['', ''];
+      labState.step4EvalLoading = false;
+      labState.step4EvalError = null;
+      labState.step4Result = null;
+
+      labState.savedToHistory = false;
+
+      renderLab();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function abortLabSession() {
+      openConfirmModal(
+        'Ukončit rozpracovaný rozbor?',
+        'Pokud se vrátíte na zadání článku, rozpracovaný postup v tomto rozboru se neuloží.',
+        'Ukončit rozbor',
+        () => {
+          stopDictation();
+          labState.phase = 'input';
+          renderLab();
+        }
+      );
+    }
+
+    function toggleArticlePreview() {
+      labState.articlePreviewOpen = !labState.articlePreviewOpen;
+      renderLab();
+    }
+
+    /**
+     * Vykreslí horní průvodce (Stepper) a aktuální jediný aktivní krok (nízká kognitivní zátěž)
+     */
+    function renderLabStepperView() {
+      const totalSteps = labState.mode === 'quick' ? 2 : 4;
+      const stepsMeta = [
+        { num: 1, label: 'Vlastní syntéza' },
+        { num: 2, label: 'Rentgen vět' },
+        ...(labState.mode === 'deep' ? [
+          { num: 3, label: 'Co chybí a klamy' },
+          { num: 4, label: 'Sokratovský sparing' }
+        ] : [])
+      ];
+
+      let stepBodyHtml = '';
+      if (labState.currentStep === 1) stepBodyHtml = renderLabStep1();
+      if (labState.currentStep === 2) stepBodyHtml = renderLabStep2();
+      if (labState.currentStep === 3) stepBodyHtml = renderLabStep3();
+      if (labState.currentStep === 4) stepBodyHtml = renderLabStep4();
+
+      return `
+        <div class="space-y-5">
+          <!-- Horní lišta s názvem, jazykem a návratem -->
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-navy text-white">${labState.detectedLang}</span>
+                <span class="text-xs font-medium text-slate-500">
+                  ${labState.mode === 'quick' ? 'Rychlý rentgen' : 'Hluboký rozbor'} • Krok ${labState.currentStep} z ${totalSteps}
+                </span>
+              </div>
+              <h2 class="text-base sm:text-lg font-bold text-navy truncate mt-1">${escapeHtml(labState.articleTitle)}</h2>
+            </div>
+            <button type="button" onclick="abortLabSession()"
+              class="text-xs font-medium text-slate-500 hover:text-red-600 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:border-red-200 transition-colors">
+              ← Jiný článek
+            </button>
+          </div>
+
+          <!-- Ukazatel postupu (Stepper) -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs">
+            <div class="grid ${totalSteps === 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-4'} gap-2">
+              ${stepsMeta.map(s => {
+                const isDone = s.num < labState.currentStep;
+                const isCurrent = s.num === labState.currentStep;
+                return `
+                  <div class="flex items-center gap-2.5 px-3 py-2 rounded-xl border ${
+                    isCurrent
+                      ? 'border-navy bg-navy-soft/80 text-navy'
+                      : isDone
+                        ? 'border-emerald-200 bg-emerald-50/70 text-emerald-800'
+                        : 'border-slate-100 bg-slate-50 text-slate-400'
+                  }">
+                    <span class="w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center shrink-0 ${
+                      isCurrent
+                        ? 'bg-navy text-white'
+                        : isDone
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-slate-200 text-slate-500'
+                    }">
+                      ${isDone ? '✓' : s.num}
+                    </span>
+                    <span class="text-xs font-semibold truncate">${s.label}</span>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- Sbalitelný panel původního článku pro snadnou kontrolu -->
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+            <button type="button" onclick="toggleArticlePreview()"
+              class="w-full flex items-center justify-between px-4 py-3 text-left text-xs font-semibold text-navy hover:bg-slate-50 transition-colors">
+              <span class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                </svg>
+                ${labState.articlePreviewOpen ? 'Skrýt text článku' : 'Zobrazit původní text článku'}
+              </span>
+              <span class="text-slate-400">${labState.articlePreviewOpen ? '▲' : '▼'}</span>
+            </button>
+            ${labState.articlePreviewOpen ? `
+              <div class="px-5 py-4 border-t border-slate-100 bg-slate-50/60 text-sm text-slate-700 leading-relaxed whitespace-pre-line max-h-72 overflow-y-auto">
+                ${escapeHtml(labState.articleText)}
+              </div>
+            ` : ''}
+          </div>
+
+          <!-- Aktivní krok -->
+          <div class="fade-in">
+            ${stepBodyHtml}
+          </div>
+        </div>
+      `;
+    }
+
+    /* ---------------- KROK 1: VLASTNÍ SYNTÉZA ---------------- */
+
+    function renderLabStep1() {
+      const locked = labState.step1Result !== null;
+      const canSubmit = labState.step1Input.trim().length >= 15 && !labState.step1Loading;
+      const defaultVoiceLang = labState.feedbackLangPref === 'match' && labState.detectedLang === 'EN' ? 'en-US' : 'cs-CZ';
+
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-5">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-amberAccent">Krok 1 • Pravidlo prvního pokusu</span>
+            <h3 class="text-lg font-bold text-navy mt-1">Vlastní syntéza hlavní myšlenky</h3>
+            <p class="text-sm text-slate-600 mt-1 leading-relaxed">
+              Vlastními slovy ve <strong>2–3 větách</strong> shrňte: <em>Jaká je hlavní teze článku a o jaký hlavní důkaz se autor opírá?</em> Hodnocení AI zůstane zamčené, dokud neodešlete svůj pokus.
+            </p>
+          </div>
+
+          <div>
+            <textarea id="step1-textarea" rows="4"
+              ${locked || labState.step1Loading ? 'disabled' : ''}
+              oninput="handleStep1Input(this.value)"
+              placeholder="Hlavní myšlenka článku je…, autor ji dokládá tím, že…"
+              class="w-full rounded-xl border border-slate-300 bg-slate-50/50 p-3.5 text-sm text-slate-800 leading-relaxed focus:bg-white focus:outline-none focus:ring-2 focus:ring-navy/25 focus:border-navy disabled:bg-slate-100 disabled:text-slate-600 transition-all">${escapeHtml(labState.step1Input)}</textarea>
+
+            ${!locked && !labState.step1Loading ? renderDictationBar('step1-textarea', defaultVoiceLang) : ''}
+          </div>
+
+          ${labState.step1Error ? renderErrorBox(labState.step1Error, 'submitLabStep1()') : ''}
+
+          ${!locked ? `
+            <div class="flex items-center justify-between gap-3">
+              <span class="text-xs text-slate-400">Napište alespoň jednu úplnou větu (min. 15 znaků).</span>
+              <button type="button" id="step1-submit-btn" onclick="submitLabStep1()" ${canSubmit ? '' : 'disabled'}
+                class="px-5 py-2.5 rounded-xl text-sm font-semibold transition-all flex items-center gap-2 ${
+                  canSubmit ? 'bg-navy text-white hover:bg-navy-dark shadow-xs' : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                }">
+                ${labState.step1Loading ? renderSpinner() + '<span>Trenér vyhodnocuje…</span>' : '<span>Odeslat a odemknout rozbor</span>'}
+              </button>
+            </div>
+          ` : ''}
+
+          ${labState.step1Result ? `
+            <div class="border-t border-slate-200 pt-5 space-y-4 fade-in">
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="rounded-xl bg-emerald-50/70 border border-emerald-200 p-4">
+                  <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-800 mb-2">Co jste vystihl(a) přesně</h4>
+                  <ul class="space-y-1.5 text-sm text-emerald-950 list-disc pl-4">
+                    ${(labState.step1Result.accuratePoints || []).map(p => `<li>${escapeHtml(p)}</li>`).join('')}
+                  </ul>
+                </div>
+
+                <div class="rounded-xl bg-amberAccent-soft/60 border border-amberAccent/30 p-4">
+                  <h4 class="text-xs font-bold uppercase tracking-wider text-amberAccent-dark mb-2">Přehlédnutý detail / nuance</h4>
+                  <ul class="space-y-1.5 text-sm text-slate-800 list-disc pl-4">
+                    ${(labState.step1Result.missedDetails || []).map(p => `<li>${escapeHtml(p)}</li>`).join('')}
+                  </ul>
+                </div>
+              </div>
+
+              <div class="rounded-xl bg-navy-soft/60 border border-navy/15 p-4 text-sm text-navy">
+                <span class="text-xs font-bold uppercase tracking-wider block mb-1">Verdikt trenéra</span>
+                <p class="leading-relaxed">${escapeHtml(labState.step1Result.mentorNote)}</p>
+              </div>
+
+              <div class="flex justify-end pt-1">
+                <button type="button" onclick="goToLabStep2()"
+                  class="px-6 py-3 rounded-xl text-sm font-semibold bg-navy text-white hover:bg-navy-dark shadow-sm transition-all">
+                  Pokračovat na Krok 2: Rentgen vět →
+                </button>
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function handleStep1Input(val) {
+      labState.step1Input = val;
+      const btn = document.getElementById('step1-submit-btn');
+      if (btn) {
+        const canSubmit = val.trim().length >= 15 && !labState.step1Loading;
+        btn.disabled = !canSubmit;
+        btn.className = `px-5 py-2.5 rounded-xl text-sm font-semibold transition-all flex items-center gap-2 ${
+          canSubmit ? 'bg-navy text-white hover:bg-navy-dark shadow-xs' : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+        }`;
+      }
+    }
+
+    async function submitLabStep1() {
+      if (labState.step1Input.trim().length < 15) return;
+      stopDictation();
+      labState.step1Loading = true;
+      labState.step1Error = null;
+      renderLab();
+
+      const targetLang = getEffectiveFeedbackLanguage();
+      const prompt = `Analyze the user's synthesis of the article below.
+Respond STRICTLY in ${targetLang}.
+
+ARTICLE:
+"""
+${labState.articleText}
+"""
+
+USER'S SYNTHESIS (thesis + main evidence):
+"""
+${labState.step1Input}
+"""
+
+Compare the user's synthesis with the actual article:
+- accuratePoints: 1 to 3 concise bullets on what the user captured accurately (if nothing accurate, state bluntly what was missed).
+- missedDetails: 1 to 3 concise bullets on the key nuance, qualifier, or evidence detail the user missed or distorted.
+- mentorNote: 1–2 crisp sentences comparing their framing against the author's real thesis/evidence. No flattery.`;
+
+      const schema = {
+        type: 'OBJECT',
+        properties: {
+          accuratePoints: { type: 'ARRAY', items: { type: 'STRING' } },
+          missedDetails: { type: 'ARRAY', items: { type: 'STRING' } },
+          mentorNote: { type: 'STRING' }
+        },
+        required: ['accuratePoints', 'missedDetails', 'mentorNote']
+      };
+
+      try {
+        const result = await callGeminiJSON(prompt, schema);
+        labState.step1Result = result;
+      } catch (err) {
+        labState.step1Error = err.message || 'Nepodařilo se vyhodnotit syntézu.';
+      } finally {
+        labState.step1Loading = false;
+        renderLab();
+      }
+    }
+
+    /* ---------------- KROK 2: RENTGEN VĚT ---------------- */
+
+    function goToLabStep2() {
+      stopDictation();
+      labState.currentStep = 2;
+      renderLab();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (!labState.step2Sentences && !labState.step2Loading) {
+        loadLabStep2Sentences();
+      }
+    }
+
+    async function loadLabStep2Sentences() {
+      labState.step2Loading = true;
+      labState.step2Error = null;
+      renderLab();
+
+      const targetLang = getEffectiveFeedbackLanguage();
+      const prompt = `Extract EXACTLY 4 verbatim sentences directly from the article below for a critical reading test (Fact vs. Opinion/Interpretation vs. Emotion/Manipulation).
+
+CRITICAL RULES:
+1. Each "sentence" MUST be copied verbatim in the ORIGINAL language of the article. Do NOT translate the extracted sentences.
+2. Select a diverse mix of sentences from the article so the test is instructive (try to include verifiable facts, interpretations/opinions, and emotional/manipulative framing if present in the text).
+3. Classify each sentence into exactly one of: "fact", "opinion", "emotion".
+   - "fact": objectively verifiable statement, concrete figure, documented event or attribution.
+   - "opinion": author's interpretation, value judgment, prediction, or unproven causal inference.
+   - "emotion": loaded language, fear-mongering, exaggeration, ad hominem, or manipulative framing.
+4. Write the "explanation" STRICTLY in ${targetLang} (1–2 concise sentences explaining why it belongs to that category).
+
+ARTICLE:
+"""
+${labState.articleText}
+"""`;
+
+      const schema = {
+        type: 'OBJECT',
+        properties: {
+          sentences: {
+            type: 'ARRAY',
+            items: {
+              type: 'OBJECT',
+              properties: {
+                sentence: { type: 'STRING' },
+                correctCategory: { type: 'STRING', enum: ['fact', 'opinion', 'emotion'] },
+                explanation: { type: 'STRING' }
+              },
+              required: ['sentence', 'correctCategory', 'explanation']
+            }
+          }
+        },
+        required: ['sentences']
+      };
+
+      try {
+        const res = await callGeminiJSON(prompt, schema);
+        if (!res.sentences || res.sentences.length < 1) {
+          throw new Error('Nepodařilo se z článku vybrat věty.');
+        }
+        labState.step2Sentences = res.sentences.slice(0, 4);
+      } catch (err) {
+        labState.step2Error = err.message || 'Nepodařilo se připravit věty k rozboru.';
+      } finally {
+        labState.step2Loading = false;
+        renderLab();
+      }
+    }
+
+    const CATEGORY_LABELS = {
+      fact: 'Ověřitelný fakt',
+      opinion: 'Názor / interpretace',
+      emotion: 'Emoce / manipulace'
+    };
+
+    const CONFIDENCE_LABELS = {
+      guess: 'Tipuju',
+      likely: 'Spíš ano',
+      certain: '100% jistota'
+    };
+
+    function selectStep2Choice(idx, field, value) {
+      if (labState.step2Submitted) return;
+      if (!labState.step2UserAnswers[idx]) {
+        labState.step2UserAnswers[idx] = { category: null, confidence: null };
+      }
+      labState.step2UserAnswers[idx][field] = value;
+      renderLab();
+    }
+
+    function renderLabStep2() {
+      if (labState.step2Loading) {
+        return renderLoadingCard('Rentgenuji text článku…', 'Vybírám 4 klíčové doslovné věty pro test rozlišování faktů, názorů a manipulace.');
+      }
+
+      if (labState.step2Error) {
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 p-6">
+            ${renderErrorBox(labState.step2Error, 'loadLabStep2Sentences()')}
+          </div>
+        `;
+      }
+
+      const sentences = labState.step2Sentences || [];
+      const allAnswered = sentences.length > 0 && sentences.every((_, i) => {
+        const ans = labState.step2UserAnswers[i];
+        return ans && ans.category && ans.confidence;
+      });
+
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-6">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-amberAccent">Krok 2 • Metakognitivní kalibrace</span>
+            <h3 class="text-lg font-bold text-navy mt-1">Rentgen vět: Fakt vs. Názor vs. Emoce</h3>
+            <p class="text-sm text-slate-600 mt-1 leading-relaxed">
+              U každé věty z původního textu určete její povahu <strong>a zároveň míru své jistoty</strong>. Nejcennější pro trénink mozku je odhalit „Nebezpečné omyly“ (100% jistota + špatná odpověď).
+            </p>
+          </div>
+
+          <div class="space-y-4">
+            ${sentences.map((item, idx) => {
+              const userAns = labState.step2UserAnswers[idx] || {};
+              const isSubmitted = labState.step2Submitted;
+              const isCorrect = isSubmitted && userAns.category === item.correctCategory;
+              const isDangerous = isSubmitted && !isCorrect && userAns.confidence === 'certain';
+
+              let cardBorder = 'border-slate-200 bg-slate-50/40';
+              if (isSubmitted) {
+                if (isCorrect) cardBorder = 'border-emerald-300 bg-emerald-50/40';
+                else if (isDangerous) cardBorder = 'border-amberAccent bg-amberAccent-soft/40 ring-1 ring-amberAccent/50';
+                else cardBorder = 'border-red-300 bg-red-50/40';
+              }
+
+              return `
+                <div class="rounded-2xl border p-4 sm:p-5 transition-all ${cardBorder}">
+                  <div class="flex items-start justify-between gap-2 mb-3">
+                    <span class="text-xs font-bold text-slate-400">VĚTA ${idx + 1} / ${sentences.length}</span>
+                    ${isSubmitted ? (
+                      isCorrect
+                        ? `<span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">✓ Správně</span>`
+                        : isDangerous
+                          ? `<span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amberAccent text-white">⚠ Nebezpečný omyl (100% jistota)</span>`
+                          : `<span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-red-100 text-red-800">✕ Nepřesně</span>`
+                    ) : ''}
+                  </div>
+
+                  <blockquote class="text-sm sm:text-base font-medium text-slate-800 leading-relaxed pl-3.5 border-l-3 border-navy/40 mb-4">
+                    „${escapeHtml(item.sentence)}“
+                  </blockquote>
+
+                  <!-- Výběr kategorie -->
+                  <div class="mb-3">
+                    <span class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">1. Kategorie věty</span>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      ${['fact', 'opinion', 'emotion'].map(cat => {
+                        const selected = userAns.category === cat;
+                        const isRightCat = isSubmitted && item.correctCategory === cat;
+                        let btnStyle = 'bg-white border-slate-200 text-slate-700 hover:border-navy/40';
+                        if (selected && !isSubmitted) btnStyle = 'bg-navy text-white border-navy shadow-xs';
+                        if (isSubmitted) {
+                          if (isRightCat) btnStyle = 'bg-emerald-600 text-white border-emerald-700 font-semibold';
+                          else if (selected && !isRightCat) btnStyle = 'bg-red-600 text-white border-red-700';
+                          else btnStyle = 'bg-white/60 border-slate-200 text-slate-400';
+                        }
+                        return `
+                          <button type="button" ${isSubmitted ? 'disabled' : ''}
+                            onclick="selectStep2Choice(${idx}, 'category', '${cat}')"
+                            class="px-3 py-2.5 rounded-xl border text-xs font-medium transition-all text-center ${btnStyle}">
+                            ${CATEGORY_LABELS[cat]}
+                          </button>
+                        `;
+                      }).join('')}
+                    </div>
+                  </div>
+
+                  <!-- Výběr míry jistoty -->
+                  <div>
+                    <span class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">2. Míra vaší jistoty</span>
+                    <div class="grid grid-cols-3 gap-2">
+                      ${['guess', 'likely', 'certain'].map(conf => {
+                        const selected = userAns.confidence === conf;
+                        let confStyle = 'bg-white border-slate-200 text-slate-600 hover:border-amberAccent/50';
+                        if (selected) {
+                          confStyle = conf === 'certain'
+                            ? 'bg-amberAccent text-white border-amberAccent-dark font-semibold'
+                            : 'bg-slate-800 text-white border-slate-900 font-semibold';
+                        }
+                        return `
+                          <button type="button" ${isSubmitted ? 'disabled' : ''}
+                            onclick="selectStep2Choice(${idx}, 'confidence', '${conf}')"
+                            class="px-2.5 py-2 rounded-xl border text-xs transition-all text-center ${confStyle} ${isSubmitted && !selected ? 'opacity-50' : ''}">
+                            ${CONFIDENCE_LABELS[conf]}
+                          </button>
+                        `;
+                      }).join('')}
+                    </div>
+                  </div>
+
+                  <!-- Vysvětlení po odeslání -->
+                  ${isSubmitted ? `
+                    <div class="mt-4 pt-3 border-t border-slate-200/80 text-xs sm:text-sm text-slate-700 leading-relaxed">
+                      <span class="font-semibold text-navy">Správně: ${CATEGORY_LABELS[item.correctCategory]}.</span>
+                      ${escapeHtml(item.explanation)}
+                      ${isDangerous ? `
+                        <p class="mt-1.5 text-xs font-semibold text-amberAccent-dark">
+                          Hypercorrection moment: Byli jste si 100 % jistí, ale mýlili se. Právě teď mozek nejsilněji přepisuje starý návyk.
+                        </p>
+                      ` : ''}
+                    </div>
+                  ` : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          <!-- Spodní akce -->
+          ${!labState.step2Submitted ? `
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
+              <span class="text-xs text-slate-500">Vyplňte kategorii i míru jistoty u všech ${sentences.length} vět.</span>
+              <button type="button" onclick="submitLabStep2()" ${allAnswered ? '' : 'disabled'}
+                class="px-6 py-3 rounded-xl text-sm font-semibold transition-all ${
+                  allAnswered ? 'bg-navy text-white hover:bg-navy-dark shadow-sm' : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                }">
+                Vyhodnotit rentgen vět
+              </button>
+            </div>
+          ` : `
+            <div class="rounded-2xl bg-navy-soft/70 border border-navy/15 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <div class="text-sm font-bold text-navy">
+                  Výsledek rentgenu: ${labState.step2Score} / ${sentences.length} správně
+                </div>
+                <div class="text-xs text-slate-600 mt-0.5">
+                  ${labState.step2Dangerous > 0
+                    ? `Zachyceno Nebezpečných omylů (100% jistota + chyba): <strong class="text-amberAccent-dark">${labState.step2Dangerous}</strong>.`
+                    : 'Žádný Nebezpečný omyl (sebevědomí bylo dobře zkalibrované).'}
+                </div>
+              </div>
+
+              ${labState.mode === 'quick' ? `
+                <button type="button" onclick="finishLabAnalysis()"
+                  class="px-6 py-3 rounded-xl text-sm font-semibold bg-emerald-700 text-white hover:bg-emerald-800 shadow-sm transition-all shrink-0">
+                  Dokončit a uložit rozbor ✓
+                </button>
+              ` : `
+                <button type="button" onclick="goToLabStep3()"
+                  class="px-6 py-3 rounded-xl text-sm font-semibold bg-navy text-white hover:bg-navy-dark shadow-sm transition-all shrink-0">
+                  Pokračovat na Krok 3 →
+                </button>
+              `}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function submitLabStep2() {
+      const sentences = labState.step2Sentences || [];
+      let score = 0;
+      let dangerous = 0;
+
+      sentences.forEach((item, idx) => {
+        const ans = labState.step2UserAnswers[idx];
+        const isCorrect = ans && ans.category === item.correctCategory;
+        userData.stats.totalQuestions += 1;
+
+        if (isCorrect) {
+          score += 1;
+          userData.stats.correctAnswers += 1;
+        } else {
+          if (ans && ans.confidence === 'certain') {
+            dangerous += 1;
+            userData.stats.dangerousErrors += 1;
+          }
+          // Zaznamenáme slabinu v rozlišování dané kategorie
+          if (item.correctCategory === 'emotion') {
+            recordWeakness('Apel na emoce a strach');
+          } else {
+            recordWeakness(`Rozlišení: ${CATEGORY_LABELS[item.correctCategory]}`);
+          }
+        }
+      });
+
+      labState.step2Score = score;
+      labState.step2Dangerous = dangerous;
+      labState.step2Submitted = true;
+      saveUserData();
+      renderLab();
+    }
+
+    /* ---------------- KROK 3: CO V TEXTU CHYBÍ A KLAMY (HLUBOKÝ ROZBOR) ---------------- */
+
+    function goToLabStep3() {
+      stopDictation();
+      labState.currentStep = 3;
+      renderLab();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderLabStep3() {
+      const locked = labState.step3Result !== null;
+      const canSubmit = labState.step3Input.trim().length >= 15 && !labState.step3Loading;
+      const defaultVoiceLang = labState.feedbackLangPref === 'match' && labState.detectedLang === 'EN' ? 'en-US' : 'cs-CZ';
+
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-5">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-amberAccent">Krok 3 • Hledání slepých míst</span>
+            <h3 class="text-lg font-bold text-navy mt-1">Co v textu chybí a jaké klamy obsahuje?</h3>
+            <p class="text-sm text-slate-600 mt-1 leading-relaxed">
+              Zkuste sami pojmenovat chybějící informace: <em>chybějící zdroje dat, druhý pohled, možný střet zájmů autora nebo konkrétní logické klamy</em> (případně poznamenejte, pokud je text metodologicky poctivý).
+            </p>
+          </div>
+
+          <div>
+            <textarea id="step3-textarea" rows="4"
+              ${locked || labState.step3Loading ? 'disabled' : ''}
+              oninput="handleStep3Input(this.value)"
+              placeholder="V článku chybí…, podezřelý mi přijde…, všiml(a) jsem si klamu…"
+              class="w-full rounded-xl border border-slate-300 bg-slate-50/50 p-3.5 text-sm text-slate-800 leading-relaxed focus:bg-white focus:outline-none focus:ring-2 focus:ring-navy/25 focus:border-navy disabled:bg-slate-100 disabled:text-slate-600 transition-all">${escapeHtml(labState.step3Input)}</textarea>
+
+            ${!locked && !labState.step3Loading ? renderDictationBar('step3-textarea', defaultVoiceLang) : ''}
+          </div>
+
+          ${labState.step3Error ? renderErrorBox(labState.step3Error, 'submitLabStep3()') : ''}
+
+          ${!locked ? `
+            <div class="flex items-center justify-between gap-3">
+              <span class="text-xs text-slate-400">Odemkne srovnání s kritickým rozborem AI.</span>
+              <button type="button" id="step3-submit-btn" onclick="submitLabStep3()" ${canSubmit ? '' : 'disabled'}
+                class="px-5 py-2.5 rounded-xl text-sm font-semibold transition-all flex items-center gap-2 ${
+                  canSubmit ? 'bg-navy text-white hover:bg-navy-dark shadow-xs' : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                }">
+                ${labState.step3Loading ? renderSpinner() + '<span>Analyzuji mezery…</span>' : '<span>Odeslat a porovnat s AI</span>'}
+              </button>
+            </div>
+          ` : ''}
+
+          ${labState.step3Result ? `
+            <div class="border-t border-slate-200 pt-5 space-y-4 fade-in">
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="rounded-xl bg-emerald-50/70 border border-emerald-200 p-4">
+                  <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-800 mb-2">Vaše trefné postřehy</h4>
+                  <ul class="space-y-1.5 text-sm text-emerald-950 list-disc pl-4">
+                    ${(labState.step3Result.userHits || []).map(p => `<li>${escapeHtml(p)}</li>`).join('')}
+                  </ul>
+                </div>
+
+                <div class="rounded-xl bg-amberAccent-soft/60 border border-amberAccent/30 p-4">
+                  <h4 class="text-xs font-bold uppercase tracking-wider text-amberAccent-dark mb-2">Co vám v rozboru uniklo</h4>
+                  <ul class="space-y-1.5 text-sm text-slate-800 list-disc pl-4">
+                    ${(labState.step3Result.userMisses || []).map(p => `<li>${escapeHtml(p)}</li>`).join('')}
+                  </ul>
+                </div>
+              </div>
+
+              <div class="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-3">
+                <div>
+                  <h4 class="text-xs font-bold uppercase tracking-wider text-navy mb-1.5">Chybějící kontext, zdroje a zájmy</h4>
+                  <ul class="space-y-1 text-sm text-slate-700 list-disc pl-4">
+                    ${(labState.step3Result.missingContext || []).map(p => `<li>${escapeHtml(p)}</li>`).join('')}
+                  </ul>
+                </div>
+
+                ${(labState.step3Result.detectedFallacies || []).length ? `
+                  <div class="pt-2 border-t border-slate-200">
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-navy mb-2">Logické klamy / zkreslení v textu</h4>
+                    <div class="flex flex-wrap gap-2">
+                      ${labState.step3Result.detectedFallacies.map(f => `
+                        <span class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-navy-soft text-navy border border-navy/15">
+                          ${escapeHtml(f)}
+                        </span>
+                      `).join('')}
+                    </div>
+                  </div>
+                ` : ''}
+              </div>
+
+              <div class="flex justify-end pt-1">
+                <button type="button" onclick="goToLabStep4()"
+                  class="px-6 py-3 rounded-xl text-sm font-semibold bg-navy text-white hover:bg-navy-dark shadow-sm transition-all">
+                  Pokračovat na Krok 4: Sokratovský sparing →
+                </button>
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function handleStep3Input(val) {
+      labState.step3Input = val;
+      const btn = document.getElementById('step3-submit-btn');
+      if (btn) {
+        const canSubmit = val.trim().length >= 15 && !labState.step3Loading;
+        btn.disabled = !canSubmit;
+        btn.className = `px-5 py-2.5 rounded-xl text-sm font-semibold transition-all flex items-center gap-2 ${
+          canSubmit ? 'bg-navy text-white hover:bg-navy-dark shadow-xs' : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+        }`;
+      }
+    }
+
+    async function submitLabStep3() {
+      if (labState.step3Input.trim().length < 15) return;
+      stopDictation();
+      labState.step3Loading = true;
+      labState.step3Error = null;
+      renderLab();
+
+      const targetLang = getEffectiveFeedbackLanguage();
+      const canonicalList = FALLACY_LIBRARY.map(f => f.name).join(', ');
+
+      const prompt = `Evaluate the user's critique of missing context, hidden interests, and logical fallacies in the article below.
+Respond STRICTLY in ${targetLang} (except missedCanonicalFallacies which must use exact Czech names from the provided list if applicable).
+
+ARTICLE:
+"""
+${labState.articleText}
+"""
+
+USER'S CRITIQUE:
+"""
+${labState.step3Input}
+"""
+
+CANONICAL FALLACY NAMES (Czech): ${canonicalList}
+
+Provide:
+- userHits: 1–3 concise bullets of valid points the user caught (if none, state factually).
+- userMisses: 1–3 concise bullets of important gaps/biases the user missed (or note if user suffered false paranoia on a balanced text).
+- missingContext: 1–3 concise bullets on missing sources, counter-perspectives, methodology, or conflicts of interest in the article.
+- detectedFallacies: list of fallacies actually present in the article (empty array if the article is genuinely balanced and free of major fallacies).
+- missedCanonicalFallacies: subset of CANONICAL FALLACY NAMES that ARE clearly present in the article AND the user completely failed to notice (empty array if none).`;
+
+      const schema = {
+        type: 'OBJECT',
+        properties: {
+          userHits: { type: 'ARRAY', items: { type: 'STRING' } },
+          userMisses: { type: 'ARRAY', items: { type: 'STRING' } },
+          missingContext: { type: 'ARRAY', items: { type: 'STRING' } },
+          detectedFallacies: { type: 'ARRAY', items: { type: 'STRING' } },
+          missedCanonicalFallacies: { type: 'ARRAY', items: { type: 'STRING' } }
+        },
+        required: ['userHits', 'userMisses', 'missingContext', 'detectedFallacies', 'missedCanonicalFallacies']
+      };
+
+      try {
+        const res = await callGeminiJSON(prompt, schema);
+        labState.step3Result = res;
+
+        // Zaznamenáme přehlédnuté kanonické klamy do slepých míst uživatele
+        const validNames = new Set(FALLACY_LIBRARY.map(f => f.name));
+        (res.missedCanonicalFallacies || []).forEach(name => {
+          if (validNames.has(name)) recordWeakness(name);
+        });
+      } catch (err) {
+        labState.step3Error = err.message || 'Nepodařilo se vyhodnotit kritický rozbor.';
+      } finally {
+        labState.step3Loading = false;
+        renderLab();
+      }
+    }
+
+    /* ---------------- KROK 4: SOKRATOVSKÝ SPARING (HLUBOKÝ ROZBOR) ---------------- */
+
+    function goToLabStep4() {
+      stopDictation();
+      labState.currentStep = 4;
+      renderLab();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (!labState.step4Questions && !labState.step4QuestionsLoading) {
+        loadLabStep4Questions();
+      }
+    }
+
+    async function loadLabStep4Questions() {
+      labState.step4QuestionsLoading = true;
+      labState.step4QuestionsError = null;
+      renderLab();
+
+      const targetLang = getEffectiveFeedbackLanguage();
+      const prompt = `Generate EXACTLY 2 sharp, probing, Socratic follow-up questions in ${targetLang} that stress-test the user's conclusions and the hidden assumptions of the article.
+Questions must force concrete reasoning (e.g., asking what evidence would falsify a claim, probing a counter-scenario, or challenging an unexamined premise). Keep each question 1–2 sentences long.
+
+ARTICLE:
+"""
+${labState.articleText}
+"""
+
+USER'S EARLIER SYNTHESIS:
+"""
+${labState.step1Input}
+"""
+
+USER'S EARLIER CRITIQUE:
+"""
+${labState.step3Input}
+"""`;
+
+      const schema = {
+        type: 'OBJECT',
+        properties: {
+          questions: { type: 'ARRAY', items: { type: 'STRING' } }
+        },
+        required: ['questions']
+      };
+
+      try {
+        const res = await callGeminiJSON(prompt, schema);
+        if (!res.questions || res.questions.length < 2) {
+          throw new Error('Nepodařilo se vygenerovat sokratovské otázky.');
+        }
+        labState.step4Questions = res.questions.slice(0, 2);
+      } catch (err) {
+        labState.step4QuestionsError = err.message || 'Nepodařilo se připravit otázky pro sparing.';
+      } finally {
+        labState.step4QuestionsLoading = false;
+        renderLab();
+      }
+    }
+
+    function renderLabStep4() {
+      if (labState.step4QuestionsLoading) {
+        return renderLoadingCard('Připravuji sokratovský sparing…', 'Formuluju 2 ostré otázky na tělo podle vašich předchozích odpovědí.');
+      }
+
+      if (labState.step4QuestionsError) {
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 p-6">
+            ${renderErrorBox(labState.step4QuestionsError, 'loadLabStep4Questions()')}
+          </div>
+        `;
+      }
+
+      const questions = labState.step4Questions || [];
+      const locked = labState.step4Result !== null;
+      const canSubmit = labState.step4Answers[0].trim().length >= 10 &&
+                        labState.step4Answers[1].trim().length >= 10 &&
+                        !labState.step4EvalLoading;
+      const defaultVoiceLang = labState.feedbackLangPref === 'match' && labState.detectedLang === 'EN' ? 'en-US' : 'cs-CZ';
+
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-5">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-amberAccent">Krok 4 • Sokratovský sparing</span>
+            <h3 class="text-lg font-bold text-navy mt-1">Obhajte své uvažování</h3>
+            <p class="text-sm text-slate-600 mt-1 leading-relaxed">
+              Odpovězte stručně (1–3 věty) na obě doplňující otázky. Trénujete schopnost přesně argumentovat i korigovat vlastní závěry pod tlakem.
+            </p>
+          </div>
+
+          <div class="space-y-5">
+            ${questions.map((q, idx) => `
+              <div class="rounded-2xl border border-slate-200 bg-slate-50/40 p-4">
+                <div class="text-xs font-bold text-navy uppercase tracking-wider mb-1">Otázka ${idx + 1}</div>
+                <p class="text-sm font-semibold text-slate-800 leading-relaxed mb-3">${escapeHtml(q)}</p>
+                <textarea id="step4-answer-${idx}" rows="3"
+                  ${locked || labState.step4EvalLoading ? 'disabled' : ''}
+                  oninput="handleStep4Input(${idx}, this.value)"
+                  placeholder="Vaše stručná odpověď…"
+                  class="w-full rounded-xl border border-slate-300 bg-white p-3 text-sm text-slate-800 leading-relaxed focus:outline-none focus:ring-2 focus:ring-navy/25 focus:border-navy disabled:bg-slate-100 disabled:text-slate-600 transition-all">${escapeHtml(labState.step4Answers[idx])}</textarea>
+                ${!locked && !labState.step4EvalLoading ? renderDictationBar(`step4-answer-${idx}`, defaultVoiceLang) : ''}
+              </div>
+            `).join('')}
+          </div>
+
+          ${labState.step4EvalError ? renderErrorBox(labState.step4EvalError, 'submitLabStep4()') : ''}
+
+          ${!locked ? `
+            <div class="flex items-center justify-between gap-3">
+              <span class="text-xs text-slate-400">Vyplňte obě odpovědi (min. 10 znaků u každé).</span>
+              <button type="button" id="step4-submit-btn" onclick="submitLabStep4()" ${canSubmit ? '' : 'disabled'}
+                class="px-5 py-2.5 rounded-xl text-sm font-semibold transition-all flex items-center gap-2 ${
+                  canSubmit ? 'bg-navy text-white hover:bg-navy-dark shadow-xs' : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                }">
+                ${labState.step4EvalLoading ? renderSpinner() + '<span>Hodnotím argumentaci…</span>' : '<span>Odeslat odpovědi ke zhodnocení</span>'}
+              </button>
+            </div>
+          ` : ''}
+
+          ${labState.step4Result ? `
+            <div class="border-t border-slate-200 pt-5 space-y-4 fade-in">
+              <div class="flex flex-wrap items-center justify-between gap-3 bg-navy-soft/70 border border-navy/15 rounded-xl p-4">
+                <div>
+                  <span class="text-xs font-bold uppercase tracking-wider text-navy">Kvalita argumentace</span>
+                  <p class="text-sm text-slate-700 mt-0.5">${escapeHtml(labState.step4Result.summaryVerdict)}</p>
+                </div>
+                <div class="px-4 py-2 rounded-xl bg-navy text-white text-center shrink-0">
+                  <div class="text-lg font-bold leading-none">${labState.step4Result.score}/5</div>
+                  <div class="text-[10px] uppercase tracking-wider opacity-80 mt-0.5">Skóre</div>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="rounded-xl bg-emerald-50/70 border border-emerald-200 p-4">
+                  <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-800 mb-2">Silné prvky argumentace</h4>
+                  <ul class="space-y-1.5 text-sm text-emerald-950 list-disc pl-4">
+                    ${(labState.step4Result.strengths || []).map(s => `<li>${escapeHtml(s)}</li>`).join('')}
+                  </ul>
+                </div>
+                <div class="rounded-xl bg-amberAccent-soft/60 border border-amberAccent/30 p-4">
+                  <h4 class="text-xs font-bold uppercase tracking-wider text-amberAccent-dark mb-2">Kde argumentaci zpřesnit</h4>
+                  <ul class="space-y-1.5 text-sm text-slate-800 list-disc pl-4">
+                    ${(labState.step4Result.improvements || []).map(s => `<li>${escapeHtml(s)}</li>`).join('')}
+                  </ul>
+                </div>
+              </div>
+
+              <div class="flex justify-end pt-1">
+                <button type="button" onclick="finishLabAnalysis()"
+                  class="px-6 py-3 rounded-xl text-sm font-semibold bg-emerald-700 text-white hover:bg-emerald-800 shadow-sm transition-all">
+                  Dokončit a uložit rozbor ✓
+                </button>
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function handleStep4Input(idx, val) {
+      labState.step4Answers[idx] = val;
+      const btn = document.getElementById('step4-submit-btn');
+      if (btn) {
+        const canSubmit = labState.step4Answers[0].trim().length >= 10 &&
+                          labState.step4Answers[1].trim().length >= 10 &&
+                          !labState.step4EvalLoading;
+        btn.disabled = !canSubmit;
+        btn.className = `px-5 py-2.5 rounded-xl text-sm font-semibold transition-all flex items-center gap-2 ${
+          canSubmit ? 'bg-navy text-white hover:bg-navy-dark shadow-xs' : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+        }`;
+      }
+    }
+
+    async function submitLabStep4() {
+      if (labState.step4Answers[0].trim().length < 10 || labState.step4Answers[1].trim().length < 10) return;
+      stopDictation();
+      labState.step4EvalLoading = true;
+      labState.step4EvalError = null;
+      renderLab();
+
+      const targetLang = getEffectiveFeedbackLanguage();
+      const prompt = `Evaluate the user's answers to the two Socratic sparing questions below.
+Respond STRICTLY in ${targetLang}. Be demanding, concise, and avoid empty flattery.
+
+ARTICLE EXCERPT:
+"""
+${labState.articleText.slice(0, 1800)}
+"""
+
+QUESTION 1: ${labState.step4Questions[0]}
+USER ANSWER 1: ${labState.step4Answers[0]}
+
+QUESTION 2: ${labState.step4Questions[1]}
+USER ANSWER 2: ${labState.step4Answers[1]}
+
+Return:
+- score: integer 1 to 5 (1 = evasive/illogical, 3 = solid basic reasoning, 5 = rigorous, nuanced, evidence-aware).
+- summaryVerdict: 1–2 crisp sentences summarizing argument quality.
+- strengths: 1–2 concise bullets.
+- improvements: 1–2 concise bullets on logical gaps or how to tighten the argument.`;
+
+      const schema = {
+        type: 'OBJECT',
+        properties: {
+          score: { type: 'INTEGER' },
+          summaryVerdict: { type: 'STRING' },
+          strengths: { type: 'ARRAY', items: { type: 'STRING' } },
+          improvements: { type: 'ARRAY', items: { type: 'STRING' } }
+        },
+        required: ['score', 'summaryVerdict', 'strengths', 'improvements']
+      };
+
+      try {
+        const res = await callGeminiJSON(prompt, schema);
+        res.score = Math.min(5, Math.max(1, Number(res.score) || 3));
+        labState.step4Result = res;
+      } catch (err) {
+        labState.step4EvalError = err.message || 'Nepodařilo se vyhodnotit odpovědi.';
+      } finally {
+        labState.step4EvalLoading = false;
+        renderLab();
+      }
+    }
+
+    /* ---------------- DOKONČENÍ A ULOŽENÍ ROZBORU ---------------- */
+
+    function finishLabAnalysis() {
+      stopDictation();
+      if (!labState.savedToHistory) {
+        const totalSent = (labState.step2Sentences || []).length;
+        userData.stats.articlesAnalyzed += 1;
+        userData.history.unshift({
+          id: 'hist_' + Date.now(),
+          date: new Date().toISOString(),
+          title: labState.articleTitle,
+          lang: labState.detectedLang,
+          mode: labState.mode,
+          xrayScore: labState.step2Score,
+          xrayTotal: totalSent,
+          dangerousCount: labState.step2Dangerous,
+          sparringScore: labState.step4Result ? labState.step4Result.score : null,
+          thesisSummary: labState.step1Input.trim().slice(0, 180)
+        });
+        // Uchováme posledních 50 záznamů v historii
+        if (userData.history.length > 50) userData.history = userData.history.slice(0, 50);
+        saveUserData();
+        labState.savedToHistory = true;
+      }
+
+      labState.phase = 'summary';
+      renderLab();
+      showToast('Rozbor byl uložen do vaší historie a statistik.', 'success');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderLabSummaryView() {
+      const totalSent = (labState.step2Sentences || []).length;
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 text-center space-y-6 fade-in">
+          <div class="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-center mx-auto">
+            <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path>
+            </svg>
+          </div>
+
+          <div>
+            <h2 class="text-xl font-bold text-navy">Rozbor dokončen a uložen</h2>
+            <p class="text-sm text-slate-500 mt-1 max-w-lg mx-auto">
+              ${escapeHtml(labState.articleTitle)} (${labState.detectedLang} • ${labState.mode === 'quick' ? 'Rychlý rentgen' : 'Hluboký rozbor'})
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-xl mx-auto text-left">
+            <div class="rounded-xl bg-slate-50 border border-slate-200 p-4">
+              <div class="text-xs text-slate-500">Rentgen vět</div>
+              <div class="text-xl font-bold text-navy mt-1">${labState.step2Score} / ${totalSent}</div>
+            </div>
+            <div class="rounded-xl bg-slate-50 border border-slate-200 p-4">
+              <div class="text-xs text-slate-500">Nebezpečné omyly</div>
+              <div class="text-xl font-bold ${labState.step2Dangerous > 0 ? 'text-amberAccent-dark' : 'text-emerald-700'} mt-1">
+                ${labState.step2Dangerous}
+              </div>
+            </div>
+            <div class="rounded-xl bg-slate-50 border border-slate-200 p-4">
+              <div class="text-xs text-slate-500">Sokratovský sparing</div>
+              <div class="text-xl font-bold text-navy mt-1">
+                ${labState.step4Result ? `${labState.step4Result.score} / 5` : '—'}
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+            <button type="button" onclick="resetLabToInput()"
+              class="w-full sm:w-auto px-6 py-3 rounded-xl text-sm font-semibold bg-navy text-white hover:bg-navy-dark transition-all">
+              Rozebrat další článek
+            </button>
+            <button type="button" onclick="switchTab('progress')"
+              class="w-full sm:w-auto px-6 py-3 rounded-xl text-sm font-semibold text-navy bg-navy-soft hover:bg-slate-200 transition-all">
+              Zobrazit statistiky a pokrok
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function resetLabToInput() {
+      labState.phase = 'input';
+      labState.articleText = '';
+      renderLab();
+    }
+
+    /**
+     * ============================================================================
+     * ZÁLOŽKA 2: RYCHLÁ POSILOVNA (DETEKTOR KLAMŮ + STEELMANNING)
+     * ============================================================================
+     */
+
+    function setGymLanguage(lang) {
+      stopDictation();
+      gymState.lang = lang;
+      // Reset aktuálního cvičení při přepnutí jazyka, aby hned odpovídalo novému jazyku
+      gymState.fallacyExercise = null;
+      gymState.steelmanPrompt = null;
+      gymState.steelmanResult = null;
+      gymState.steelmanInput = '';
+      renderGym();
+    }
+
+    function setGymMode(mode) {
+      stopDictation();
+      gymState.mode = mode;
+      renderGym();
+    }
+
+    function renderGym() {
+      // Aktualizace tlačítek jazyka
+      const czBtn = document.getElementById('gym-lang-cz');
+      const enBtn = document.getElementById('gym-lang-en');
+      if (czBtn && enBtn) {
+        czBtn.className = `px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${gymState.lang === 'CZ' ? 'bg-white text-navy shadow-xs' : 'text-slate-500 hover:text-navy'}`;
+        enBtn.className = `px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${gymState.lang === 'EN' ? 'bg-white text-navy shadow-xs' : 'text-slate-500 hover:text-navy'}`;
+      }
+
+      // Aktualizace karet režimů
+      const fBtn = document.getElementById('gym-mode-fallacy');
+      const sBtn = document.getElementById('gym-mode-steelman');
+      if (fBtn && sBtn) {
+        fBtn.className = `p-4 rounded-xl border text-left transition-all ${
+          gymState.mode === 'fallacy'
+            ? 'border-navy bg-navy-soft/70 text-navy ring-1 ring-navy'
+            : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+        }`;
+        sBtn.className = `p-4 rounded-xl border text-left transition-all ${
+          gymState.mode === 'steelman'
+            ? 'border-navy bg-navy-soft/70 text-navy ring-1 ring-navy'
+            : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+        }`;
+      }
+
+      const workspace = document.getElementById('gym-workspace');
+      if (gymState.mode === 'fallacy') {
+        workspace.innerHTML = renderFallacyDetector();
+      } else {
+        workspace.innerHTML = renderSteelmanning();
+      }
+    }
+
+    /* ---------------- DETEKTOR KLAMŮ (ADAPTIVE DRILLING) ---------------- */
+
+    function pickTargetFallacyForDrilling() {
+      // Vyhledáme slabiny patřící mezi našich 8 kanonických klamů
+      const weakFallacies = FALLACY_LIBRARY
+        .map(f => ({ fallacy: f, count: userData.stats.weaknesses[f.name] || 0 }))
+        .filter(item => item.count > 0)
+        .sort((a, b) => b.count - a.count);
+
+      // Pokud má uživatel zaznamenané chyby, v 70 % případů cíleně procvičíme jednu z TOP 3 slabin
+      if (weakFallacies.length > 0 && Math.random() < 0.7) {
+        const pool = weakFallacies.slice(0, 3);
+        const picked = pool[Math.floor(Math.random() * pool.length)];
+        return { fallacy: picked.fallacy, isAdaptive: true };
+      }
+
+      const randomFallacy = FALLACY_LIBRARY[Math.floor(Math.random() * FALLACY_LIBRARY.length)];
+      return { fallacy: randomFallacy, isAdaptive: false };
+    }
+
+    async function loadFallacyExercise() {
+      gymState.fallacyLoading = true;
+      gymState.fallacyError = null;
+      gymState.fallacyExercise = null;
+      gymState.fallacySelectedOption = null;
+      gymState.fallacyConfidence = null;
+      gymState.fallacySubmitted = false;
+      renderGym();
+
+      const { fallacy, isAdaptive } = pickTargetFallacyForDrilling();
+      const targetLang = gymState.lang === 'EN' ? 'English' : 'Czech';
+
+      // Vybereme 3 další náhodné klamy jako věrohodné distraktory
+      const others = FALLACY_LIBRARY
+        .filter(f => f.id !== fallacy.id)
+        .sort(() => Math.random() - 0.5)
+        .slice(0, 3);
+
+      const allFour = [fallacy, ...others].sort(() => Math.random() - 0.5);
+      const correctIndex = allFour.findIndex(f => f.id === fallacy.id);
+      const optionLabels = allFour.map(f => gymState.lang === 'EN' ? f.enName : f.name);
+
+      const prompt = `Generate 1 realistic, everyday short statement (a news headline, marketing slogan, workplace remark, or online discussion comment) in ${targetLang} that clearly exemplifies the logical fallacy "${fallacy.enName}" (${fallacy.name}).
+
+RULES:
+1. Make the statement natural and subtle enough to be a genuine mental exercise (1–3 sentences), NOT an obvious textbook cliché.
+2. Do NOT mention the name of the fallacy inside the statement.
+3. contextType: short label in ${targetLang} (e.g., "Titulek článku", "Reklamní tvrzení", "Komentář v diskusi" or English equivalents).
+4. explanation: 2 concise sentences in ${targetLang} explaining specifically WHY the statement commits "${gymState.lang === 'EN' ? fallacy.enName : fallacy.name}" and what critical question exposes it.`;
+
+      const schema = {
+        type: 'OBJECT',
+        properties: {
+          statement: { type: 'STRING' },
+          contextType: { type: 'STRING' },
+          explanation: { type: 'STRING' }
+        },
+        required: ['statement', 'contextType', 'explanation']
+      };
+
+      try {
+        const res = await callGeminiJSON(prompt, schema);
+        gymState.fallacyExercise = {
+          statement: res.statement,
+          contextType: res.contextType,
+          explanation: res.explanation,
+          options: optionLabels,
+          correctIndex: correctIndex,
+          canonicalNameCz: fallacy.name,
+          isAdaptive: isAdaptive
+        };
+      } catch (err) {
+        gymState.fallacyError = err.message || 'Nepodařilo se vygenerovat výrok.';
+      } finally {
+        gymState.fallacyLoading = false;
+        renderGym();
+      }
+    }
+
+    function selectFallacyOption(idx) {
+      if (gymState.fallacySubmitted) return;
+      gymState.fallacySelectedOption = idx;
+      renderGym();
+    }
+
+    function selectFallacyConfidence(conf) {
+      if (gymState.fallacySubmitted) return;
+      gymState.fallacyConfidence = conf;
+      renderGym();
+    }
+
+    function submitFallacyAnswer() {
+      if (gymState.fallacySelectedOption === null || !gymState.fallacyConfidence || gymState.fallacySubmitted) return;
+      const ex = gymState.fallacyExercise;
+      const isCorrect = gymState.fallacySelectedOption === ex.correctIndex;
+
+      userData.stats.totalQuestions += 1;
+      if (isCorrect) {
+        userData.stats.correctAnswers += 1;
+      } else {
+        if (gymState.fallacyConfidence === 'certain') {
+          userData.stats.dangerousErrors += 1;
+        }
+        recordWeakness(ex.canonicalNameCz);
+      }
+
+      saveUserData();
+      gymState.fallacySubmitted = true;
+      renderGym();
+    }
+
+    function renderFallacyDetector() {
+      if (gymState.fallacyLoading) {
+        return renderLoadingCard('Generuji reálný výrok…', 'Vybírám tréninkový příklad s ohledem na vaše dřívější slabiny.');
+      }
+
+      if (gymState.fallacyError) {
+        return `<div class="bg-white rounded-2xl border border-slate-200 p-6">${renderErrorBox(gymState.fallacyError, 'loadFallacyExercise()')}</div>`;
+      }
+
+      if (!gymState.fallacyExercise) {
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-8 text-center space-y-4">
+            <h3 class="text-lg font-bold text-navy">Připraveni na rozcvičku?</h3>
+            <p class="text-sm text-slate-500 max-w-md mx-auto">
+              Dostanete krátký výrok z reálného života (${gymState.lang}). Vaším úkolem je rozpoznat logický klam a odhadnout svou míru jistoty.
+            </p>
+            <button type="button" onclick="loadFallacyExercise()"
+              class="px-6 py-3 rounded-xl text-sm font-semibold bg-navy text-white hover:bg-navy-dark shadow-sm transition-all">
+              Vygenerovat první výrok
+            </button>
+          </div>
+        `;
+      }
+
+      const ex = gymState.fallacyExercise;
+      const submitted = gymState.fallacySubmitted;
+      const isCorrect = submitted && gymState.fallacySelectedOption === ex.correctIndex;
+      const isDangerous = submitted && !isCorrect && gymState.fallacyConfidence === 'certain';
+      const canSubmit = gymState.fallacySelectedOption !== null && gymState.fallacyConfidence !== null;
+
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-5 fade-in">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600">
+              ${escapeHtml(ex.contextType)} • ${gymState.lang}
+            </span>
+            ${ex.isAdaptive ? `
+              <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-amberAccent-soft text-amberAccent-dark">
+                Adaptivní trénink: procvičujete dřívější slabinu
+              </span>
+            ` : ''}
+          </div>
+
+          <blockquote class="text-base sm:text-lg font-medium text-slate-800 leading-relaxed bg-slate-50 border border-slate-200 rounded-2xl p-5">
+            „${escapeHtml(ex.statement)}“
+          </blockquote>
+
+          <!-- 4 možnosti klamu -->
+          <div>
+            <span class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">1. O jaký logický klam nebo zkreslení jde?</span>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              ${ex.options.map((opt, idx) => {
+                const selected = gymState.fallacySelectedOption === idx;
+                const isRight = submitted && idx === ex.correctIndex;
+                let cls = 'bg-white border-slate-200 text-slate-700 hover:border-navy/50';
+                if (selected && !submitted) cls = 'bg-navy text-white border-navy font-semibold shadow-xs';
+                if (submitted) {
+                  if (isRight) cls = 'bg-emerald-600 text-white border-emerald-700 font-semibold';
+                  else if (selected && !isRight) cls = 'bg-red-600 text-white border-red-700';
+                  else cls = 'bg-slate-50 border-slate-200 text-slate-400';
+                }
+                return `
+                  <button type="button" ${submitted ? 'disabled' : ''}
+                    onclick="selectFallacyOption(${idx})"
+                    class="p-3.5 rounded-xl border text-sm text-left transition-all ${cls}">
+                    ${escapeHtml(opt)}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- Míra jistoty -->
+          <div>
+            <span class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">2. Jak moc jste si jistí?</span>
+            <div class="grid grid-cols-3 gap-2">
+              ${['guess', 'likely', 'certain'].map(conf => {
+                const selected = gymState.fallacyConfidence === conf;
+                let cls = 'bg-white border-slate-200 text-slate-600 hover:border-amberAccent/50';
+                if (selected) {
+                  cls = conf === 'certain'
+                    ? 'bg-amberAccent text-white border-amberAccent-dark font-semibold'
+                    : 'bg-slate-800 text-white border-slate-900 font-semibold';
+                }
+                return `
+                  <button type="button" ${submitted ? 'disabled' : ''}
+                    onclick="selectFallacyConfidence('${conf}')"
+                    class="p-2.5 rounded-xl border text-xs transition-all text-center ${cls} ${submitted && !selected ? 'opacity-50' : ''}">
+                    ${CONFIDENCE_LABELS[conf]}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          ${!submitted ? `
+            <div class="flex justify-end pt-1">
+              <button type="button" onclick="submitFallacyAnswer()" ${canSubmit ? '' : 'disabled'}
+                class="px-6 py-3 rounded-xl text-sm font-semibold transition-all ${
+                  canSubmit ? 'bg-navy text-white hover:bg-navy-dark shadow-sm' : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                }">
+                Ověřit odpověď
+              </button>
+            </div>
+          ` : `
+            <div class="rounded-2xl border p-4 sm:p-5 space-y-2.5 fade-in ${
+              isCorrect
+                ? 'bg-emerald-50/70 border-emerald-200'
+                : isDangerous
+                  ? 'bg-amberAccent-soft/70 border-amberAccent'
+                  : 'bg-red-50/70 border-red-200'
+            }">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-sm font-bold ${
+                  isCorrect ? 'text-emerald-800' : isDangerous ? 'text-amberAccent-dark' : 'text-red-800'
+                }">
+                  ${isCorrect
+                    ? '✓ Správná identifikace'
+                    : isDangerous
+                      ? '⚠ Nebezpečný omyl (100% jistota + chyba)'
+                      : `✕ Správná odpověď: ${escapeHtml(ex.options[ex.correctIndex])}`}
+                </span>
+              </div>
+              <p class="text-sm text-slate-800 leading-relaxed">${escapeHtml(ex.explanation)}</p>
+              ${isDangerous ? `
+                <p class="text-xs font-semibold text-amberAccent-dark">
+                  Tento klam byl přidán do vašich slabin pro přednostní adaptivní procvičování.
+                </p>
+              ` : ''}
+
+              <div class="flex justify-end pt-2">
+                <button type="button" onclick="loadFallacyExercise()"
+                  class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-navy text-white hover:bg-navy-dark transition-all">
+                  Další výrok →
+                </button>
+              </div>
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    /* ---------------- STEELMANNING (TRÉNINK PROTINÁZORU) ---------------- */
+
+    async function loadSteelmanTopic() {
+      stopDictation();
+      gymState.steelmanLoading = true;
+      gymState.steelmanError = null;
+      gymState.steelmanPrompt = null;
+      gymState.steelmanInput = '';
+      gymState.steelmanEvalError = null;
+      gymState.steelmanResult = null;
+      renderGym();
+
+      const targetLang = gymState.lang === 'EN' ? 'English' : 'Czech';
+      const prompt = `Generate 1 realistic, everyday, moderately controversial statement in ${targetLang} suitable for a Steelmanning exercise (topics like urban transport, education, technology, work culture, economics, healthcare, or media — avoid extreme hate speech).
+
+Return:
+- claim: The stated position (1–2 sentences) in ${targetLang}.
+- targetSideInstruction: 1 clear sentence in ${targetLang} instructing the user to write the strongest, most intellectually honest argument for the OPPOSING side.`;
+
+      const schema = {
+        type: 'OBJECT',
+        properties: {
+          claim: { type: 'STRING' },
+          targetSideInstruction: { type: 'STRING' }
+        },
+        required: ['claim', 'targetSideInstruction']
+      };
+
+      try {
+        gymState.steelmanPrompt = await callGeminiJSON(prompt, schema);
+      } catch (err) {
+        gymState.steelmanError = err.message || 'Nepodařilo se vygenerovat téma.';
+      } finally {
+        gymState.steelmanLoading = false;
+        renderGym();
+      }
+    }
+
+    function handleSteelmanInput(val) {
+      gymState.steelmanInput = val;
+      const btn = document.getElementById('steelman-submit-btn');
+      if (btn) {
+        const canSubmit = val.trim().length >= 20 && !gymState.steelmanEvalLoading;
+        btn.disabled = !canSubmit;
+        btn.className = `px-5 py-2.5 rounded-xl text-sm font-semibold transition-all flex items-center gap-2 ${
+          canSubmit ? 'bg-navy text-white hover:bg-navy-dark shadow-xs' : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+        }`;
+      }
+    }
+
+    async function submitSteelmanArgument() {
+      if (gymState.steelmanInput.trim().length < 20) return;
+      stopDictation();
+      gymState.steelmanEvalLoading = true;
+      gymState.steelmanEvalError = null;
+      renderGym();
+
+      const targetLang = gymState.lang === 'EN' ? 'English' : 'Czech';
+      const prompt = `Evaluate the user's Steelman argument written in response to the claim below.
+Respond STRICTLY in ${targetLang}. No flattery.
+
+ORIGINAL CLAIM:
+"""
+${gymState.steelmanPrompt.claim}
+"""
+
+TASK GIVEN TO USER:
+"""
+${gymState.steelmanPrompt.targetSideInstruction}
+"""
+
+USER'S STEELMAN ARGUMENT:
+"""
+${gymState.steelmanInput}
+"""
+
+Evaluate:
+- score: integer 1 to 5 measuring BOTH fairness (absence of straw-manning/sarcasm) and logical strength.
+- feedbackBullets: 2–3 concise bullets identifying what is strong and any weak assumptions or subtle bias.
+- strongerVersion: 2–3 sentences showing an even tighter, stronger Steelman formulation of that opposing view.`;
+
+      const schema = {
+        type: 'OBJECT',
+        properties: {
+          score: { type: 'INTEGER' },
+          feedbackBullets: { type: 'ARRAY', items: { type: 'STRING' } },
+          strongerVersion: { type: 'STRING' }
+        },
+        required: ['score', 'feedbackBullets', 'strongerVersion']
+      };
+
+      try {
+        const res = await callGeminiJSON(prompt, schema);
+        res.score = Math.min(5, Math.max(1, Number(res.score) || 3));
+        gymState.steelmanResult = res;
+
+        userData.stats.steelmanCompleted += 1;
+        userData.stats.steelmanScoreSum += res.score;
+        saveUserData();
+      } catch (err) {
+        gymState.steelmanEvalError = err.message || 'Nepodařilo se ohodnotit argument.';
+      } finally {
+        gymState.steelmanEvalLoading = false;
+        renderGym();
+      }
+    }
+
+    function renderSteelmanning() {
+      if (gymState.steelmanLoading) {
+        return renderLoadingCard('Hledám téma k argumentaci…', 'Připravuji běžné kontroverzní tvrzení pro trénink férového protinázoru.');
+      }
+
+      if (gymState.steelmanError) {
+        return `<div class="bg-white rounded-2xl border border-slate-200 p-6">${renderErrorBox(gymState.steelmanError, 'loadSteelmanTopic()')}</div>`;
+      }
+
+      if (!gymState.steelmanPrompt) {
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-8 text-center space-y-4">
+            <h3 class="text-lg font-bold text-navy">Trénink protinázoru (Steelmanning)</h3>
+            <p class="text-sm text-slate-500 max-w-md mx-auto">
+              Opak slaměného panáka: místo karikatury zkusíte postavit ten nejsilnější a nejpoctivější argument pro opačnou stranu (${gymState.lang}).
+            </p>
+            <button type="button" onclick="loadSteelmanTopic()"
+              class="px-6 py-3 rounded-xl text-sm font-semibold bg-navy text-white hover:bg-navy-dark shadow-sm transition-all">
+              Zadat první téma
+            </button>
+          </div>
+        `;
+      }
+
+      const locked = gymState.steelmanResult !== null;
+      const canSubmit = gymState.steelmanInput.trim().length >= 20 && !gymState.steelmanEvalLoading;
+      const defaultVoiceLang = gymState.lang === 'EN' ? 'en-US' : 'cs-CZ';
+
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-5 fade-in">
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 sm:p-5 space-y-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Výchozí tvrzení (${gymState.lang})</span>
+            <p class="text-base font-semibold text-navy leading-relaxed">„${escapeHtml(gymState.steelmanPrompt.claim)}“</p>
+            <p class="text-sm text-amberAccent-dark font-medium pt-1">
+              Úkol: ${escapeHtml(gymState.steelmanPrompt.targetSideInstruction)}
+            </p>
+          </div>
+
+          <div>
+            <textarea id="steelman-textarea" rows="4"
+              ${locked || gymState.steelmanEvalLoading ? 'disabled' : ''}
+              oninput="handleSteelmanInput(this.value)"
+              placeholder="Napište nebo nadiktujte 2–3 větami nejsilnější férový argument opačné strany…"
+              class="w-full rounded-xl border border-slate-300 bg-slate-50/50 p-3.5 text-sm text-slate-800 leading-relaxed focus:bg-white focus:outline-none focus:ring-2 focus:ring-navy/25 focus:border-navy disabled:bg-slate-100 disabled:text-slate-600 transition-all">${escapeHtml(gymState.steelmanInput)}</textarea>
+            ${!locked && !gymState.steelmanEvalLoading ? renderDictationBar('steelman-textarea', defaultVoiceLang) : ''}
+          </div>
+
+          ${gymState.steelmanEvalError ? renderErrorBox(gymState.steelmanEvalError, 'submitSteelmanArgument()') : ''}
+
+          ${!locked ? `
+            <div class="flex items-center justify-between gap-3">
+              <button type="button" onclick="loadSteelmanTopic()" class="text-xs font-medium text-slate-500 hover:text-navy">
+                ↻ Jiné téma
+              </button>
+              <button type="button" id="steelman-submit-btn" onclick="submitSteelmanArgument()" ${canSubmit ? '' : 'disabled'}
+                class="px-5 py-2.5 rounded-xl text-sm font-semibold transition-all flex items-center gap-2 ${
+                  canSubmit ? 'bg-navy text-white hover:bg-navy-dark shadow-xs' : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                }">
+                ${gymState.steelmanEvalLoading ? renderSpinner() + '<span>Vyhodnocuji sílu argumentu…</span>' : '<span>Ohodnotit férovost a sílu</span>'}
+              </button>
+            </div>
+          ` : ''}
+
+          ${gymState.steelmanResult ? `
+            <div class="border-t border-slate-200 pt-5 space-y-4 fade-in">
+              <div class="flex items-center justify-between bg-navy-soft/70 border border-navy/15 rounded-xl p-4">
+                <div>
+                  <span class="text-xs font-bold uppercase tracking-wider text-navy">Hodnocení férovosti a síly</span>
+                  <ul class="space-y-1.5 text-sm text-slate-800 list-disc pl-4 mt-2">
+                    ${(gymState.steelmanResult.feedbackBullets || []).map(b => `<li>${escapeHtml(b)}</li>`).join('')}
+                  </ul>
+                </div>
+                <div class="px-4 py-2 rounded-xl bg-navy text-white text-center shrink-0 ml-4">
+                  <div class="text-xl font-bold leading-none">${gymState.steelmanResult.score}/5</div>
+                  <div class="text-[10px] uppercase tracking-wider opacity-80 mt-0.5">Skóre</div>
+                </div>
+              </div>
+
+              <div class="rounded-xl bg-emerald-50/70 border border-emerald-200 p-4">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-800 mb-1.5">Jak by šel argument ještě zesílit</h4>
+                <p class="text-sm text-emerald-950 leading-relaxed">${escapeHtml(gymState.steelmanResult.strongerVersion)}</p>
+              </div>
+
+              <div class="flex justify-end">
+                <button type="button" onclick="loadSteelmanTopic()"
+                  class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-navy text-white hover:bg-navy-dark transition-all">
+                  Další téma →
+                </button>
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    /**
+     * ============================================================================
+     * ZÁLOŽKA 3: METODIKA A POKROK (KPI, HISTORIE, EXPORT/IMPORT, TAHÁK)
+     * ============================================================================
+     */
+
+    const openCheatCards = new Set();
+
+    function toggleCheatCard(id) {
+      if (openCheatCards.has(id)) openCheatCards.delete(id);
+      else openCheatCards.add(id);
+      renderProgress();
+    }
+
+    function renderProgress() {
+      const container = document.getElementById('progress-container');
+      const s = userData.stats;
+      const accuracy = s.totalQuestions > 0
+        ? Math.round((s.correctAnswers / s.totalQuestions) * 100)
+        : null;
+
+      // TOP 3 nejčastější slepá místa
+      const topWeaknesses = Object.entries(s.weaknesses || {})
+        .filter(([, count]) => count > 0)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 3);
+
+      const weakMap = s.weaknesses || {};
+
+      container.innerHTML = `
+        <div class="space-y-6">
+          <!-- KPI Karty -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+              <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Rozebrané články</div>
+              <div class="text-3xl font-bold text-navy mt-2">${s.articlesAnalyzed}</div>
+              <div class="text-xs text-slate-500 mt-1">
+                Steelmanning: ${s.steelmanCompleted}×
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+              <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Celková přesnost</div>
+              <div class="text-3xl font-bold text-emerald-700 mt-2">${accuracy !== null ? accuracy + ' %' : '—'}</div>
+              <div class="text-xs text-slate-500 mt-1">
+                ${s.totalQuestions > 0 ? `${s.correctAnswers} z ${s.totalQuestions} vyhodnocení` : 'Zatím bez kvízů'}
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+              <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Nebezpečné omyly</div>
+              <div class="text-3xl font-bold ${s.dangerousErrors > 0 ? 'text-amberAccent-dark' : 'text-navy'} mt-2">${s.dangerousErrors}</div>
+              <div class="text-xs text-slate-500 mt-1">100% jistota + chyba</div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+              <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">TOP 3 slepá místa</div>
+              ${topWeaknesses.length > 0 ? `
+                <ul class="mt-2 space-y-1.5">
+                  ${topWeaknesses.map(([name, cnt]) => `
+                    <li class="flex items-center justify-between gap-2 text-xs">
+                      <span class="text-slate-700 font-medium truncate" title="${escapeHtml(name)}">${escapeHtml(name)}</span>
+                      <span class="px-1.5 py-0.5 rounded bg-amberAccent-soft text-amberAccent-dark font-bold shrink-0">${cnt}×</span>
+                    </li>
+                  `).join('')}
+                </ul>
+              ` : `
+                <p class="text-xs text-slate-400 mt-2 leading-relaxed">
+                  Zatím žádná opakovaná slepá místa. Začněte trénovat v Laboratoři nebo Posilovně.
+                </p>
+              `}
+            </div>
+          </div>
+
+          <!-- Interaktivní tahák kritického čtení (8 karet) -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+            <div class="mb-4">
+              <h2 class="text-lg font-bold text-navy">Interaktivní tahák kritického čtení</h2>
+              <p class="text-sm text-slate-500 mt-0.5">
+                8 nejčastějších logických klamů a zkreslení. Rozklikněte kartu pro příklad z praxe a obrannou otázku.
+              </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              ${FALLACY_LIBRARY.map(item => {
+                const isOpen = openCheatCards.has(item.id);
+                const errCount = weakMap[item.name] || 0;
+                return `
+                  <div class="rounded-xl border ${isOpen ? 'border-navy/40 bg-navy-soft/30' : 'border-slate-200 bg-slate-50/40'} transition-all overflow-hidden">
+                    <button type="button" onclick="toggleCheatCard('${item.id}')"
+                      class="w-full p-4 text-left flex items-center justify-between gap-2 hover:bg-slate-50 transition-colors">
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                          <span class="font-semibold text-sm text-navy">${escapeHtml(item.name)}</span>
+                          ${errCount > 0 ? `
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amberAccent-soft text-amberAccent-dark">
+                              Chyby: ${errCount}×
+                            </span>
+                          ` : ''}
+                        </div>
+                        <span class="text-[11px] text-slate-400">${escapeHtml(item.enName)}</span>
+                      </div>
+                      <span class="text-slate-400 text-xs shrink-0">${isOpen ? '▲' : '▼'}</span>
+                    </button>
+
+                    ${isOpen ? `
+                      <div class="px-4 pb-4 pt-1 border-t border-slate-200/70 space-y-2.5 text-xs sm:text-sm fade-in">
+                        <p class="text-slate-700 leading-relaxed">
+                          <strong class="text-navy">Definice:</strong> ${escapeHtml(item.definition)}
+                        </p>
+                        <p class="text-slate-600 leading-relaxed bg-white rounded-lg p-2.5 border border-slate-200/80">
+                          <strong class="text-slate-700">Příklad:</strong> ${escapeHtml(item.example)}
+                        </p>
+                        <p class="text-amberAccent-dark font-medium bg-amberAccent-soft/50 rounded-lg p-2.5">
+                          <strong>Obranná otázka:</strong> ${escapeHtml(item.defenseQuestion)}
+                        </p>
+                      </div>
+                    ` : ''}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- Historie dokončených rozborů -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+            <h2 class="text-lg font-bold text-navy mb-3">Historie rozborů článků</h2>
+            ${userData.history.length === 0 ? `
+              <p class="text-sm text-slate-400 py-4 text-center">
+                Zatím nemáte žádný dokončený rozbor článku. Vyzkoušejte si jeden z demo článků v Laboratoři.
+              </p>
+            ` : `
+              <div class="divide-y divide-slate-100">
+                ${userData.history.map(h => {
+                  const dateStr = new Date(h.date).toLocaleDateString('cs-CZ', {
+                    day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'
+                  });
+                  return `
+                    <div class="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                          <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-navy-soft text-navy">${escapeHtml(h.lang)}</span>
+                          <span class="text-[11px] font-medium px-2 py-0.5 rounded bg-slate-100 text-slate-600">
+                            ${h.mode === 'quick' ? 'Rychlý rentgen' : 'Hluboký rozbor'}
+                          </span>
+                          <span class="text-xs text-slate-400">${dateStr}</span>
+                        </div>
+                        <div class="text-sm font-semibold text-slate-800 mt-1 truncate">${escapeHtml(h.title)}</div>
+                        ${h.thesisSummary ? `<p class="text-xs text-slate-500 mt-0.5 line-clamp-1">${escapeHtml(h.thesisSummary)}</p>` : ''}
+                      </div>
+
+                      <div class="flex items-center gap-2 shrink-0 text-xs">
+                        <span class="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 font-semibold text-navy">
+                          Rentgen: ${h.xrayScore}/${h.xrayTotal}
+                        </span>
+                        ${h.sparringScore ? `
+                          <span class="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 font-semibold text-emerald-800">
+                            Sparing: ${h.sparringScore}/5
+                          </span>
+                        ` : ''}
+                        ${h.dangerousCount > 0 ? `
+                          <span class="px-2.5 py-1 rounded-lg bg-amberAccent-soft font-semibold text-amberAccent-dark">
+                            ⚠ ${h.dangerousCount}
+                          </span>
+                        ` : ''}
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            `}
+          </div>
+
+          <!-- Správa dat (Export / Import / Reset) -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h2 class="text-base font-bold text-navy">Záloha a správa dat</h2>
+                <p class="text-xs text-slate-500 mt-0.5">
+                  Přeneste si statistiky a historii mezi zařízeními pomocí JSON souboru.
+                </p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2.5">
+                <button type="button" onclick="exportUserDataJSON()"
+                  class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-navy text-white hover:bg-navy-dark transition-colors">
+                  ↓ Exportovat JSON
+                </button>
+                <button type="button" onclick="triggerImportJSON()"
+                  class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-slate-100 text-navy hover:bg-slate-200 transition-colors">
+                  ↑ Importovat JSON
+                </button>
+                <button type="button" onclick="confirmResetUserData()"
+                  class="px-4 py-2.5 rounded-xl text-xs font-semibold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 transition-colors">
+                  Smazat všechna data
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function exportUserDataJSON() {
+      try {
+        const blob = new Blob([JSON.stringify(userData, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const dateTag = new Date().toISOString().slice(0, 10);
+        a.href = url;
+        a.download = `kriticky-rentgen-zaloha-${dateTag}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('Záloha byla úspěšně stažena.', 'success');
+      } catch (e) {
+        showToast('Nepodařilo se exportovat data.', 'error');
+      }
+    }
+
+    function triggerImportJSON() {
+      const input = document.getElementById('import-json-input');
+      input.value = '';
+      input.click();
+    }
+
+    document.getElementById('import-json-input').addEventListener('change', (event) => {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!parsed || typeof parsed !== 'object' || !parsed.stats || !Array.isArray(parsed.history)) {
+            throw new Error('Neplatná struktura záložního souboru.');
+          }
+          userData = {
+            version: 1,
+            profile: {
+              ...DEFAULT_USER_DATA.profile,
+              ...(userData.profile || {}),
+              ...(parsed.profile || {})
+            },
+            stats: {
+              ...DEFAULT_USER_DATA.stats,
+              ...parsed.stats,
+              weaknesses: { ...(parsed.stats.weaknesses || {}) }
+            },
+            history: parsed.history
+          };
+          saveUserData();
+          renderProgress();
+          showToast('Záloha byla úspěšně importována.', 'success');
+        } catch (err) {
+          showToast('Chyba při importu: neplatný JSON soubor.', 'error');
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    function confirmResetUserData() {
+      openConfirmModal(
+        'Smazat všechna uložená data?',
+        'Tímto trvale vymažete všechny statistiky přesnosti, zaznamenaná slepá místa i historii rozebraných článků z tohoto prohlížeče. Před smazáním si můžete data zazálohovat tlačítkem Exportovat JSON.',
+        'Trvale smazat',
+        () => {
+          const keptProfile = userData.profile ? { ...userData.profile } : structuredClone(DEFAULT_USER_DATA.profile);
+          userData = structuredClone(DEFAULT_USER_DATA);
+          userData.profile = keptProfile;
+          saveUserData();
+          renderProgress();
+          showToast('Statistiky a historie byly smazány (API klíč v Profilu zůstal zachován).', 'info');
+        }
+      );
+    }
+
+    /**
+     * ============================================================================
+     * ZÁLOŽKA 4: PROFIL A SPRÁVA GEMINI API KLÍČE
+     * ============================================================================
+     */
+
+    function handleProfileKeyInput(val) {
+      profileState.keyInput = val;
+      profileState.testStatus = null;
+    }
+
+    function toggleProfileKeyVisibility() {
+      profileState.showKey = !profileState.showKey;
+      renderProfile();
+    }
+
+    function toggleApiGuide() {
+      profileState.guideOpen = !profileState.guideOpen;
+      renderProfile();
+    }
+
+    function saveProfileApiKey() {
+      const cleaned = (profileState.keyInput || '').trim();
+      if (!cleaned) {
+        showToast('Zadejte prosím svůj Gemini API klíč.', 'warning');
+        return;
+      }
+
+      const modelSelect = document.getElementById('profile-model-select');
+      if (modelSelect && modelSelect.value) {
+        userData.profile.model = modelSelect.value;
+        saveUserData();
+      }
+
+      if (setStoredApiKey(cleaned)) {
+        profileState.keyInput = cleaned;
+        profileState.testStatus = null;
+        profileState.bannerDismissed = false;
+        renderProfile();
+        showToast('Gemini API klíč byl bezpečně uložen do tohoto prohlížeče.', 'success');
+      }
+    }
+
+    function handleProfileModelChange(modelId) {
+      if (!userData.profile) userData.profile = structuredClone(DEFAULT_USER_DATA.profile);
+      userData.profile.model = modelId;
+      saveUserData();
+      profileState.testStatus = null;
+      showToast('AI model byl změněn na ' + modelId + '.', 'info');
+    }
+
+    function confirmClearApiKey() {
+      openConfirmModal(
+        'Smazat uložený API klíč?',
+        'Klíč bude odstraněn z paměti tohoto prohlížeče. Bez klíče nebudou fungovat AI rozbory, dokud nezadáte nový.',
+        'Smazat klíč',
+        () => {
+          setStoredApiKey('');
+          profileState.keyInput = '';
+          profileState.testStatus = null;
+          profileState.bannerDismissed = false;
+          renderProfile();
+          showToast('API klíč byl smazán.', 'info');
+        }
+      );
+    }
+
+    async function testProfileApiKey() {
+      const candidateKey = (profileState.keyInput || '').trim() || getEffectiveApiKey();
+      if (!candidateKey) {
+        profileState.testStatus = { ok: false, message: 'Nejprve vložte svůj Gemini API klíč do pole výše.' };
+        renderProfile();
+        return;
+      }
+
+      const modelSelect = document.getElementById('profile-model-select');
+      const testModel = (modelSelect && modelSelect.value) ? modelSelect.value : getEffectiveModel();
+
+      profileState.testing = true;
+      profileState.testStatus = null;
+      renderProfile();
+
+      const started = performance.now();
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(testModel)}:generateContent?key=${encodeURIComponent(candidateKey)}`;
+
+      try {
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: 'Odpověz jedním slovem: OK' }] }],
+            generationConfig: { maxOutputTokens: 16, temperature: 0 }
+          })
+        });
+
+        const elapsedMs = Math.round(performance.now() - started);
+
+        if (!response.ok) {
+          const errText = await response.text().catch(() => '');
+          let humanMsg = `Server vrátil chybu ${response.status}.`;
+          if (response.status === 400 && /API_KEY_INVALID|API key not valid/i.test(errText)) {
+            humanMsg = 'Neplatný API klíč. Zkontrolujte, že jste zkopírovali celý klíč bez mezer.';
+          } else if (response.status === 401 || response.status === 403) {
+            humanMsg = 'Klíč nemá oprávnění (401/403). Ověřte nastavení v Google AI Studio.';
+          } else if (response.status === 404) {
+            humanMsg = `Model "${testModel}" není pro tento klíč dostupný. Zkuste přepnout na Gemini 2.5 Flash.`;
+          } else if (response.status === 429) {
+            humanMsg = 'Překročen limit požadavků (429). Klíč je platný, zkuste test za chvíli.';
+          }
+          profileState.testStatus = { ok: false, message: humanMsg };
+        } else {
+          // Pokud test prošel a klíč byl zadán v poli, rovnou ho uložíme spolu s modelem
+          setStoredApiKey(candidateKey);
+          userData.profile.model = testModel;
+          saveUserData();
+          profileState.keyInput = candidateKey;
+          profileState.testStatus = {
+            ok: true,
+            message: `Připojení funguje (${testModel} odpověděl za ${elapsedMs} ms). Klíč byl uložen.`
+          };
+          showToast('Připojení ke Gemini API úspěšně ověřeno.', 'success');
+        }
+      } catch (err) {
+        profileState.testStatus = {
+          ok: false,
+          message: 'Síťová chyba při spojení s Google Gemini API. Zkontrolujte připojení k internetu.'
+        };
+      } finally {
+        profileState.testing = false;
+        renderProfile();
+      }
+    }
+
+    function saveProfilePreferences(event) {
+      if (event) event.preventDefault();
+      const nameEl = document.getElementById('profile-name-input');
+      const modeEl = document.getElementById('profile-default-lab-mode');
+      const fbLangEl = document.getElementById('profile-default-fb-lang');
+      const gymLangEl = document.getElementById('profile-default-gym-lang');
+
+      if (!userData.profile) userData.profile = structuredClone(DEFAULT_USER_DATA.profile);
+      userData.profile.displayName = (nameEl ? nameEl.value : '').trim().slice(0, 60);
+      userData.profile.defaultLabMode = modeEl ? modeEl.value : 'quick';
+      userData.profile.defaultFeedbackLangPref = fbLangEl ? fbLangEl.value : 'cs';
+      userData.profile.defaultGymLang = gymLangEl ? gymLangEl.value : 'CZ';
+      saveUserData();
+
+      // Promítneme předvolby do aktivního stavu, pokud uživatel zrovna není uprostřed rozboru
+      if (labState.phase === 'input') {
+        labState.mode = userData.profile.defaultLabMode;
+        labState.feedbackLangPref = userData.profile.defaultFeedbackLangPref;
+      }
+      if (!gymState.fallacyExercise && !gymState.steelmanPrompt) {
+        gymState.lang = userData.profile.defaultGymLang;
+      }
+
+      renderProfile();
+      showToast('Předvolby profilu byly uloženy.', 'success');
+    }
+
+    function renderProfile() {
+      const container = document.getElementById('profile-container');
+      if (!container) return;
+
+      const storedKey = getStoredApiKey();
+      const hasEffectiveKey = Boolean(getEffectiveApiKey());
+      const profile = { ...DEFAULT_USER_DATA.profile, ...(userData.profile || {}) };
+      const currentModel = profile.model || DEFAULT_GEMINI_MODEL;
+      const modelOptions = AVAILABLE_MODELS.some(m => m.id === currentModel)
+        ? AVAILABLE_MODELS
+        : [{ id: currentModel, label: currentModel }, ...AVAILABLE_MODELS];
+
+      const maskedHint = storedKey
+        ? `${storedKey.slice(0, 6)}••••••••${storedKey.slice(-4)}`
+        : '';
+
+      container.innerHTML = `
+        <div class="space-y-6">
+          <!-- HLAVIČKA PROFILU -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-3.5">
+              <div class="w-12 h-12 rounded-2xl bg-navy text-white flex items-center justify-center font-bold text-lg shadow-xs shrink-0">
+                ${profile.displayName ? escapeHtml(profile.displayName.charAt(0).toUpperCase()) : `
+                  <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path>
+                  </svg>
+                `}
+              </div>
+              <div>
+                <h2 class="text-xl font-bold text-navy leading-tight">
+                  ${profile.displayName ? escapeHtml(profile.displayName) : 'Můj profil a AI připojení'}
+                </h2>
+                <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+                  Nastavení vlastního Gemini API klíče, AI modelu a výchozích předvoleb tréninku.
+                </p>
+              </div>
+            </div>
+
+            <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold self-start sm:self-center shrink-0 ${
+              hasEffectiveKey
+                ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                : 'bg-amberAccent-soft text-amberAccent-dark border border-amberAccent/30'
+            }">
+              <span class="w-2 h-2 rounded-full ${hasEffectiveKey ? 'bg-emerald-500' : 'bg-amberAccent'}"></span>
+              ${storedKey ? 'Vlastní API klíč uložen' : (hasEffectiveKey ? 'API klíč z prostředí' : 'API klíč není zadán')}
+            </span>
+          </div>
+
+          <!-- KARTA 1: GEMINI API KLÍČ A MODEL -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-5">
+            <div>
+              <h3 class="text-lg font-bold text-navy">Gemini API klíč</h3>
+              <p class="text-sm text-slate-500 mt-0.5">
+                Pro lokální spuštění aplikace z vlastního HTML souboru vložte svůj klíč z Google AI Studio.
+              </p>
+            </div>
+
+            <!-- Vstup pro API klíč -->
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <label for="profile-api-key-input" class="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  Váš Google Gemini API klíč
+                </label>
+                ${storedKey ? `<span class="text-xs font-mono text-slate-400">Uloženo: ${escapeHtml(maskedHint)}</span>` : ''}
+              </div>
+
+              <div class="flex items-stretch gap-2">
+                <input id="profile-api-key-input"
+                  type="${profileState.showKey ? 'text' : 'password'}"
+                  value="${escapeHtml(profileState.keyInput)}"
+                  oninput="handleProfileKeyInput(this.value)"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="AIzaSy..."
+                  class="flex-1 min-w-0 rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm font-mono text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-navy/25 focus:border-navy transition-all">
+
+                <button type="button" onclick="toggleProfileKeyVisibility()"
+                  title="${profileState.showKey ? 'Skrýt klíč' : 'Zobrazit klíč'}"
+                  class="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-600 hover:text-navy hover:bg-slate-50 text-xs font-semibold transition-colors shrink-0 inline-flex items-center gap-1.5">
+                  ${profileState.showKey ? `
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18"></path>
+                    </svg>
+                    <span class="hidden sm:inline">Skrýt</span>
+                  ` : `
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
+                    </svg>
+                    <span class="hidden sm:inline">Zobrazit</span>
+                  `}
+                </button>
+              </div>
+            </div>
+
+            <!-- Výběr AI modelu -->
+            <div class="space-y-1.5">
+              <label for="profile-model-select" class="block text-xs font-semibold uppercase tracking-wider text-slate-500">
+                Používaný model Gemini
+              </label>
+              <select id="profile-model-select" onchange="handleProfileModelChange(this.value)"
+                class="w-full sm:max-w-md rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-navy/25 focus:border-navy transition-all">
+                ${modelOptions.map(m => `
+                  <option value="${escapeHtml(m.id)}" ${m.id === currentModel ? 'selected' : ''}>${escapeHtml(m.label)}</option>
+                `).join('')}
+              </select>
+            </div>
+
+            <!-- Akční tlačítka pro API klíč -->
+            <div class="flex flex-wrap items-center gap-2.5 pt-1">
+              <button type="button" onclick="saveProfileApiKey()"
+                class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-navy text-white hover:bg-navy-dark shadow-xs transition-all">
+                Uložit klíč
+              </button>
+
+              <button type="button" onclick="testProfileApiKey()" ${profileState.testing ? 'disabled' : ''}
+                class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-navy-soft text-navy hover:bg-slate-200 transition-all inline-flex items-center gap-2 disabled:opacity-60">
+                ${profileState.testing ? renderSpinner() + '<span>Testuji spojení…</span>' : '<span>Otestovat připojení</span>'}
+              </button>
+
+              ${storedKey ? `
+                <button type="button" onclick="confirmClearApiKey()"
+                  class="px-4 py-2.5 rounded-xl text-sm font-semibold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 transition-colors sm:ml-auto">
+                  Smazat klíč
+                </button>
+              ` : ''}
+            </div>
+
+            <!-- Výsledek testu připojení -->
+            ${profileState.testStatus ? `
+              <div class="rounded-xl border p-3.5 text-xs sm:text-sm fade-in ${
+                profileState.testStatus.ok
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                  : 'bg-red-50 border-red-200 text-red-800'
+              }">
+                <strong>${profileState.testStatus.ok ? '✓ Ověřeno:' : '✕ Chyba testu:'}</strong>
+                ${escapeHtml(profileState.testStatus.message)}
+              </div>
+            ` : ''}
+
+            <!-- Bezpečnostní poznámka -->
+            <div class="rounded-xl bg-slate-50 border border-slate-200/90 p-3.5 text-xs text-slate-600 leading-relaxed flex items-start gap-2.5">
+              <svg class="w-4 h-4 text-navy shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
+              </svg>
+              <span>
+                Klíč se ukládá <strong>pouze lokálně v tomto prohlížeči</strong> (<code class="font-mono text-[11px] bg-slate-200/70 px-1 rounded">LocalStorage</code>) a posílá se přímo na servery Google Gemini API. Z bezpečnostních důvodů se <strong>nikdy neukládá</strong> do exportované JSON zálohy statistik.
+              </span>
+            </div>
+
+            <!-- Sbalitelný návod jak získat klíč -->
+            <div class="border-t border-slate-100 pt-3">
+              <button type="button" onclick="toggleApiGuide()"
+                class="w-full flex items-center justify-between text-left text-xs font-semibold text-navy hover:text-navy-light py-1">
+                <span>Jak získat bezplatný Gemini API klíč? (3 kroky)</span>
+                <span class="text-slate-400">${profileState.guideOpen ? '▲' : '▼'}</span>
+              </button>
+              ${profileState.guideOpen ? `
+                <ol class="mt-3 space-y-2 text-xs sm:text-sm text-slate-600 list-decimal pl-5 leading-relaxed fade-in">
+                  <li>Otevřete <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-navy font-semibold underline hover:text-amberAccent-dark">Google AI Studio (API Keys)</a> a přihlaste se svým Google účtem.</li>
+                  <li>Klikněte na tlačítko <strong>Create API key</strong> a vygenerovaný řetězec (začíná na <code class="font-mono text-xs bg-slate-100 px-1 rounded">AIza…</code>) zkopírujte.</li>
+                  <li>Vložte klíč do pole výše a klikněte na <strong>Otestovat připojení</strong> nebo <strong>Uložit klíč</strong>.</li>
+                </ol>
+              ` : ''}
+            </div>
+          </div>
+
+          <!-- KARTA 2: OSOBNÍ PROFIL A VÝCHOZÍ PŘEDVOLBY -->
+          <form onsubmit="saveProfilePreferences(event)" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-5">
+            <div>
+              <h3 class="text-lg font-bold text-navy">Osobní předvolby tréninku</h3>
+              <p class="text-sm text-slate-500 mt-0.5">
+                Nastavte si výchozí režim a jazyk, se kterým se aplikace otevře při každém spuštění.
+              </p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="sm:col-span-2">
+                <label for="profile-name-input" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                  Jméno nebo přezdívka (volitelné)
+                </label>
+                <input id="profile-name-input" type="text" maxlength="60"
+                  value="${escapeHtml(profile.displayName)}"
+                  placeholder="Např. Nadiia"
+                  class="w-full sm:max-w-sm rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-navy/25 focus:border-navy transition-all">
+              </div>
+
+              <div>
+                <label for="profile-default-lab-mode" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                  Výchozí hloubka rozboru článků
+                </label>
+                <select id="profile-default-lab-mode"
+                  class="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-navy/25 focus:border-navy transition-all">
+                  <option value="quick" ${profile.defaultLabMode === 'quick' ? 'selected' : ''}>Rychlý rentgen (3 min • 2 kroky)</option>
+                  <option value="deep" ${profile.defaultLabMode === 'deep' ? 'selected' : ''}>Hluboký rozbor (8 min • 4 kroky)</option>
+                </select>
+              </div>
+
+              <div>
+                <label for="profile-default-fb-lang" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                  Výchozí jazyk zpětné vazby AI
+                </label>
+                <select id="profile-default-fb-lang"
+                  class="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-navy/25 focus:border-navy transition-all">
+                  <option value="cs" ${profile.defaultFeedbackLangPref === 'cs' ? 'selected' : ''}>Vždy česky</option>
+                  <option value="match" ${profile.defaultFeedbackLangPref === 'match' ? 'selected' : ''}>Podle jazyka článku (CZ / EN)</option>
+                </select>
+              </div>
+
+              <div>
+                <label for="profile-default-gym-lang" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                  Výchozí jazyk Rychlé posilovny
+                </label>
+                <select id="profile-default-gym-lang"
+                  class="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-navy/25 focus:border-navy transition-all">
+                  <option value="CZ" ${profile.defaultGymLang === 'CZ' ? 'selected' : ''}>Čeština (CZ)</option>
+                  <option value="EN" ${profile.defaultGymLang === 'EN' ? 'selected' : ''}>Angličtina (EN)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="flex justify-end pt-1">
+              <button type="submit"
+                class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-navy text-white hover:bg-navy-dark shadow-xs transition-all">
+                Uložit předvolby profilu
+              </button>
+            </div>
+          </form>
+        </div>
+      `;
+    }
+
+    /**
+     * ============================================================================
+     * SDÍLENÉ UI KOMPONENTY (SPINNER, LOADING KARTA, CHYBOVÝ BOX)
+     * ============================================================================
+     */
+
+    function renderSpinner() {
+      return `
+        <svg class="w-4 h-4 animate-spin shrink-0" fill="none" viewBox="0 0 24 24">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+          <path class="opacity-85" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
+        </svg>
+      `;
+    }
+
+    function renderLoadingCard(title, subtitle) {
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-10 text-center space-y-3 fade-in">
+          <div class="w-10 h-10 rounded-full bg-navy-soft text-navy flex items-center justify-center mx-auto">
+            ${renderSpinner()}
+          </div>
+          <div class="text-base font-bold text-navy">${escapeHtml(title)}</div>
+          <p class="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">${escapeHtml(subtitle)}</p>
+        </div>
+      `;
+    }
+
+    function renderErrorBox(message, retryCall) {
+      const mentionsKeyOrProfile = /API klíč|Profil|401|403|404/i.test(message || '');
+      return `
+        <div class="rounded-xl bg-red-50 border border-red-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="text-sm text-red-800">
+            <strong class="font-semibold">Chyba komunikace s AI:</strong> ${escapeHtml(message)}
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            ${mentionsKeyOrProfile ? `
+              <button type="button" onclick="switchTab('profile')"
+                class="px-4 py-2 rounded-lg text-xs font-semibold bg-navy text-white hover:bg-navy-dark transition-colors">
+                Otevřít Profil
+              </button>
+            ` : ''}
+            <button type="button" onclick="${retryCall}"
+              class="px-4 py-2 rounded-lg text-xs font-semibold bg-red-700 text-white hover:bg-red-800 transition-colors">
+              Zkusit znovu
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    /**
+     * ============================================================================
+     * INICIALIZACE APLIKACE PO NAČTENÍ OKNA
+     * ============================================================================
+     */
+
+    window.addEventListener('DOMContentLoaded', () => {
+      updateApiKeyIndicators();
+      switchTab('lab');
+    });
+  </script>
+</body>
+</html>
